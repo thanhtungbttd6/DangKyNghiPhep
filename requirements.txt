@@ -1,0 +1,8 @@
+# Cài trong môi trường ảo:  python -m pip install -r requirements.txt
+# Không gói nào gọi ra Internet khi chạy. Thêm gói mới: ghim phiên bản và ghi lý do ở đây.
+PySide6-Essentials==6.12.1          # giao diện đồ hoạ (Qt)
+openpyxl==3.1.5                     # nhập danh sách từ Excel, xuất thống kê Excel
+python-docx==1.2.0                  # xuất báo cáo Word
+segno==1.6.6                        # tạo mã QR (thẻ cá nhân, giấy nghỉ, trạm điện thoại)
+opencv-python-headless==5.1.0.95    # đọc mã QR bằng camera của máy tính
+pytest==9.2.0                       # kiểm thử (chỉ cần khi sửa phần mềm)

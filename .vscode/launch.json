@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Chạy phần mềm",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "dangkynghiphep",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "preLaunchTask": "Chuẩn bị thư viện"
+    },
+    {
+      "name": "Chạy với dữ liệu mẫu",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "dangkynghiphep",
+      "args": [
+        "--du-lieu-mau"
+      ],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "preLaunchTask": "Chuẩn bị thư viện"
+    },
+    {
+      "name": "Tạo lại dữ liệu mẫu rồi chạy",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "dangkynghiphep",
+      "args": [
+        "--du-lieu-mau-moi"
+      ],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "preLaunchTask": "Chuẩn bị thư viện"
+    }
+  ]
+}

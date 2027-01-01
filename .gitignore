@@ -1,0 +1,23 @@
+# Môi trường ảo, bộ đệm Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Ảnh chụp giao diện tạm
+anh-giao-dien/
+
+# Dữ liệu của đơn vị: KHÔNG đưa danh sách quân nhân, đơn nghỉ lên GitHub
+du-lieu/
+*.db
+*.db-shm
+*.db-wal
+*.xlsx
+*.docx
+*.pdf
+
+.idea/
+build/
+dist/
+thu-vien/
