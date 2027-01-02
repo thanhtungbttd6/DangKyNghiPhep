@@ -33,6 +33,8 @@ def test_xuat_thong_ke(mau, thu_muc):
     bang_bieu.xuat_word(thu_muc / "a.docx", s, "Toàn đơn vị", mau.cai_dat)
     d = Document(str(thu_muc / "a.docx"))
     assert "Nguyễn Văn Hải" in " ".join(c.text for t in d.tables for r in t.rows for c in r.cells)
+    for t in d.tables:          # cột và ô cùng bề rộng, nếu không tiêu ngữ bị rớt chữ khi mở bằng LibreOffice
+        assert [c.width for c in t.columns] == [o.width for o in t.rows[0].cells]
 
 
 def test_in_giay_nghi(app, mau, thu_muc):
