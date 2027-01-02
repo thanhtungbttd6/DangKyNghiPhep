@@ -19,6 +19,7 @@ Theo góp ý ngày 02/01/2027: chỉ người duyệt dùng, trên một máy, n
 ## Bước 3: tinh chỉnh sau khi chạy thử
 
 - [ ] Chỉnh theo góp ý của chủ dự án
+- [x] Báo cáo Word: cột đúng bề rộng, tiêu ngữ nằm trọn một dòng
 - [ ] Thử thông báo Windows và máy in tại đơn vị
 - [ ] Sửa mẫu giấy nghỉ theo mẫu đơn vị đang dùng
 

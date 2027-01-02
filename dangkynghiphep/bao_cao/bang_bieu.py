@@ -95,6 +95,8 @@ def xuat_word(duong_dan: Path | str, s: dict, pham_vi: str, cd: CaiDat, hom_nay:
     def khung(rong, hang=1, ke=False):
         t = doc.add_table(rows=hang, cols=len(rong), style="Table Grid" if ke else None)
         t.alignment, t.autofit = WD_TABLE_ALIGNMENT.CENTER, False
+        for c, r in zip(t.columns, rong):       # ghi cả bề rộng cột: có phần mềm chỉ đọc số này, không đọc bề rộng ô
+            c.width = Cm(r)
         for h in t.rows:
             for o, r in zip(h.cells, rong):
                 o.width = Cm(r)
@@ -130,7 +132,7 @@ def xuat_word(duong_dan: Path | str, s: dict, pham_vi: str, cd: CaiDat, hom_nay:
          [[v["ten"], v["quan_so"], v["lan_phep"], v["lan_tranh_thu"], v["da_dung"], v["tieu_chuan"]] for v in s["don_vi"]])
     doan(doc, "", 8)
     doan(doc, "3. Từng đồng chí", dam=True, can=CAN.LEFT, sau=3)
-    bang([("STT", 1.1), ("Họ và tên", 4.6), ("Đơn vị", 3.6), ("Lượt phép", 1.6), ("Lượt TT", 1.5), ("Phép năm", 1.5),
+    bang([("STT", 1.4), ("Họ và tên", 4.3), ("Đơn vị", 3.6), ("Lượt phép", 1.6), ("Lượt TT", 1.5), ("Phép năm", 1.5),
           ("Đã nghỉ", 1.4), ("Còn", 1.2)],
          [[i, n["ho_ten"], n["don_vi"], n["lan_phep"], n["lan_tranh_thu"], n["tieu_chuan"], n["da_dung"], n["con"]]
           for i, n in enumerate(s["nguoi"], 1)])
