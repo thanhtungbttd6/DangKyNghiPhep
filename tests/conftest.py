@@ -19,7 +19,7 @@ def kho(thu_muc):
     """Sổ trống có một đại đội, một tiểu đoàn bộ và ba đồng chí tên giả."""
     from dangkynghiphep.du_lieu.kho import Kho
     k = Kho(thu_muc / "thu.db")
-    c1, tdb = k.luu_don_vi("Đại đội 1", "c1", True), k.luu_don_vi("Tiểu đoàn bộ", "dbộ", False)
+    c1, tdb = k.luu_don_vi("Đại đội 1", "c1"), k.luu_don_vi("Tiểu đoàn bộ", "dbộ")
     nam = date.today().year
     for ten, dv, cv in (("nguyễn văn thử", c1, "Đại đội trưởng"), ("Trần Văn Mẫu", c1, "Chính trị viên đại đội"),
                         ("Lê Văn Giả", tdb, "Nhân viên quân y")):

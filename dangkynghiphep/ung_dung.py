@@ -46,10 +46,8 @@ class PhienLamViec:
 
     def doi(self, loai: str, moi: bool = False) -> None:
         from dangkynghiphep.giao_dien.hieu_ung import thong_bao
-        from dangkynghiphep.giao_dien.man_hinh.co_so import quen_pin
         kho_cu, cu = self.kho, self.cua_so
         cu.dong_viec_nen()
-        quen_pin()
         kho_cu.dong()               # phải đóng file trước: Windows không cho xoá file đang mở
         self._mo(loai, moi)
         if cu.isMaximized():

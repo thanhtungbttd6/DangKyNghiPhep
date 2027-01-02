@@ -8,10 +8,18 @@
 - [x] Sổ theo dõi dạng danh sách và lịch tháng; thống kê, xuất Word, Excel
 - [x] Quân nhân: thêm, sửa, nhập Excel; sao lưu, khôi phục; dữ liệu mẫu và thật tách riêng
 
-## Bước 2: tinh chỉnh sau khi chạy thử
+## Bước 2: đơn giản hoá (0.2.0) ✅
+
+Theo góp ý ngày 02/01/2027: chỉ người duyệt dùng, trên một máy, nhập tay; trọng tâm là thống kê, cảnh báo, nhắc hạn phép.
+
+- [x] Nhập xong là có hiệu lực; tự chuyển Đang nghỉ; sửa, gia hạn; nhập bổ sung đợt cũ
+- [x] Màn Cảnh báo, thông báo góc màn hình Windows, mốc nhắc chỉnh ở Cài đặt
+- [x] Bỏ duyệt nhiều cấp, mã PIN, mã QR, camera, trạm điện thoại
+
+## Bước 3: tinh chỉnh sau khi chạy thử
 
 - [ ] Chỉnh theo góp ý của chủ dự án
-- [ ] Thử camera, máy in, súng quét, điện thoại tại đơn vị
+- [ ] Thử thông báo Windows và máy in tại đơn vị
 - [ ] Sửa mẫu giấy nghỉ theo mẫu đơn vị đang dùng
 
 ## Có thể làm thêm khi được yêu cầu

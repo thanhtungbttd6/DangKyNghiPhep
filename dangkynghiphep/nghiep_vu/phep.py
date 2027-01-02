@@ -1,4 +1,4 @@
-"""Quy tắc nghỉ: số ngày phép năm, các bước duyệt, số ngày đã dùng.
+"""Quy tắc nghỉ: số ngày phép năm, số ngày đã dùng, ai đang vắng, ai quá hạn.
 
 Số ngày theo Điều 6, 7 Thông tư 56/2025/TT-BQP (hiệu lực 01/7/2025): dưới 15 năm 20 ngày, từ 15 năm 25 ngày, từ 25 năm
 30 ngày; đóng quân xa cộng 5 hoặc 10 ngày; phép đặc biệt mỗi lần không quá 10 ngày; thời gian đi đường không tính vào
@@ -21,8 +21,6 @@ class CaiDat:
     ten_don_vi: str = "Tiểu đoàn"
     cap_tren: str = ""
     dia_danh: str = ""
-    cap: str = "tieu_doan"              # tieu_doan | dai_doi: cấp đang dùng phần mềm
-    cap_tren_duyet: str = "phep"        # phep | tat_ca | khong: loại nghỉ còn phải chờ cấp trên phê duyệt
     chuc_vu_ky: str = "Tiểu đoàn trưởng"
     nguoi_ky: str = ""
     ngay_duoi_15: int = 20
@@ -32,6 +30,9 @@ class CaiDat:
     tranh_thu_toi_da: int = 3
     tranh_thu_moi_thang: int = 2
     vang_toi_da: int = 25               # phần trăm quân số vắng, vượt thì nhắc
+    nhac_ve_truoc: int = 2              # nhắc trước khi hết hạn nghỉ bao nhiêu ngày
+    nhac_phep_tu_thang: int = 10        # từ tháng này nhắc người còn phép năm chưa nghỉ
+    bao_windows: int = 1                # 1: hiện thông báo ở góc màn hình Windows
     bo_cuoi_tuan: int = 0               # 1: không tính Thứ Bảy, Chủ nhật vào ngày phép
 
     @classmethod
@@ -62,26 +63,6 @@ def so_ngay_thuc(don: dict, cd: CaiDat) -> int:
         ve = max(ngay(don["ve_luc"]), ngay(don["tu_ngay"]))
         return max(0, min(don["so_ngay"], so_ngay_nghi(don["loai"], ngay(don["tu_ngay"]), ve, don["ngay_duong"], cd)))
     return don["so_ngay"]
-
-
-def can_cap_tren(loai: str, cd: CaiDat) -> bool:
-    return cd.cap_tren_duyet == "tat_ca" or (cd.cap_tren_duyet == "phep" and loai != "tranh_thu")
-
-
-def cac_buoc(loai: str, qua_dai_doi: bool, cd: CaiDat) -> list[str]:
-    """Đường đi của đơn: các bước chờ duyệt rồi ``da_duyet``. ``qua_dai_doi``: người đăng ký thuộc đại đội."""
-    buoc = ["cho_don_vi"] if qua_dai_doi and cd.cap == "tieu_doan" else []
-    buoc.append("cho_chi_huy")
-    if can_cap_tren(loai, cd):
-        buoc.append("cho_cap_tren")
-    return buoc + ["da_duyet"]
-
-
-def buoc_sau(trang_thai: str, loai: str, qua_dai_doi: bool, cd: CaiDat) -> str:
-    """Trạng thái sau khi đồng ý. Cài đặt có thể đã đổi sau lúc đăng ký nên chỉ xét thứ tự các bước còn lại."""
-    thu_tu = list(danh_muc.CHO_DUYET) + ["da_duyet"]
-    con_lai = [b for b in cac_buoc(loai, qua_dai_doi, cd) if thu_tu.index(b) > thu_tu.index(trang_thai)]
-    return con_lai[0]
 
 
 def vang_ngay(don: dict, d: date) -> bool:

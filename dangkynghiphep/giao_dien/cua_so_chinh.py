@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
-from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
 from dangkynghiphep import __version__
 from dangkynghiphep.cau_hinh import TEN_PHAN_MEM
@@ -12,23 +12,23 @@ from dangkynghiphep.du_lieu.kho import Kho
 from dangkynghiphep.giao_dien import am_thanh, bieu_tuong, hieu_ung
 from dangkynghiphep.giao_dien.chu_de import M, phong
 from dangkynghiphep.giao_dien.man_hinh.cai_dat import ManHinhCaiDat
+from dangkynghiphep.giao_dien.man_hinh.canh_bao import ManHinhCanhBao
 from dangkynghiphep.giao_dien.man_hinh.co_so import nhan
 from dangkynghiphep.giao_dien.man_hinh.dang_ky import ManHinhDangKy
 from dangkynghiphep.giao_dien.man_hinh.quan_nhan import ManHinhQuanNhan
-from dangkynghiphep.giao_dien.man_hinh.quet_ma import ManHinhQuetMa
 from dangkynghiphep.giao_dien.man_hinh.so_theo_doi import ManHinhSoTheoDoi
 from dangkynghiphep.giao_dien.man_hinh.thong_ke import ManHinhThongKe
 from dangkynghiphep.giao_dien.man_hinh.tong_quan import ManHinhTongQuan
-from dangkynghiphep.giao_dien.man_hinh.xet_duyet import ManHinhXetDuyet
+from dangkynghiphep.giao_dien.nhac_viec import NhacViec
 from dangkynghiphep.giao_dien.thanh_phan import NutBieuTuong, NutDieuHuong
+from dangkynghiphep.nghiep_vu.canh_bao import so_gap
 
 # (mã, nhãn, biểu tượng, lớp). Thêm màn hình mới: thêm một dòng ở đây.
 PHAN_HE = [
     ("tong_quan", "Tổng quan", "layout-dashboard", ManHinhTongQuan),
-    ("dang_ky", "Đăng ký nghỉ", "calendar-plus", ManHinhDangKy),
-    ("xet_duyet", "Xét duyệt", "clipboard-check", ManHinhXetDuyet),
+    ("dang_ky", "Nhập đợt nghỉ", "calendar-plus", ManHinhDangKy),
+    ("canh_bao", "Cảnh báo", "bell", ManHinhCanhBao),
     ("so_theo_doi", "Sổ theo dõi", "notebook-tabs", ManHinhSoTheoDoi),
-    ("quet_ma", "Quét mã QR", "scan-qr-code", ManHinhQuetMa),
     ("quan_nhan", "Quân nhân", "users", ManHinhQuanNhan),
     ("thong_ke", "Thống kê", "chart-column", ManHinhThongKe),
     ("cai_dat", "Cài đặt", "settings", ManHinhCaiDat),
@@ -60,11 +60,15 @@ class CuaSoChinh(QMainWindow):
         self.man_hinh["cai_dat"].da_khoi_phuc.connect(self._cap_nhat)
         self.man_hinh["cai_dat"].tao_lai_mau.connect(lambda: self.doi_so.emit("mau", True))
         self.ma_dang_mo = ""
-        self._nhip = QTimer(self, interval=60_000)      # để nguyên màn Tổng quan cả ngày vẫn đúng giờ
+        self.nhac = NhacViec(self)
+        self.nhac.bam.connect(self._mo_tu_nhac)
+        self._nhip = QTimer(self, interval=60_000)      # để mở cả ngày vẫn đúng giờ và vẫn nhắc
         self._nhip.timeout.connect(self._moi_phut)
         self._nhip.start()
+        self.kho.cap_nhat_ngay_di()
         self._cap_nhat()
         self.mo("tong_quan", False)
+        QTimer.singleShot(900, self._nhac_viec)
 
     def _thanh_ben(self) -> QFrame:
         khung = QFrame()
@@ -144,25 +148,47 @@ class CuaSoChinh(QMainWindow):
             self.mo("so_theo_doi")
             self.man_hinh["so_theo_doi"].mo_don(kem)
             return
+        if ma == "sua":
+            self.mo("dang_ky")
+            self.man_hinh["dang_ky"].sua(kem)
+            return
+        if ma == "quan_nhan" and kem:
+            self.man_hinh[ma].xem(kem)
         self.mo(ma)
         if ma == "dang_ky" and kem:
-            self.man_hinh[ma].chon(*kem)
+            self.man_hinh[ma].bo_sua()
+            self.man_hinh[ma].chon(kem)
 
     def _cap_nhat(self) -> None:
-        self.nut["xet_duyet"].dat_so(self.kho.so_cho_duyet())
+        self.canh_bao = self.kho.tong_quan()["canh_bao"]
+        self.nut["canh_bao"].dat_so(so_gap(self.canh_bao))
         ten = self.kho.cai_dat.ten_don_vi
         self.ten_dv.setText(ten)
         self.setWindowTitle(f"{TEN_PHAN_MEM} – {ten}" + (" (dữ liệu mẫu)" if self.kho.la_mau else ""))
 
     def _moi_phut(self) -> None:
+        self.kho.cap_nhat_ngay_di()
         self._cap_nhat()
-        if self.ma_dang_mo == "tong_quan":
-            self.man_hinh["tong_quan"].lam_moi()
+        if self.ma_dang_mo in ("tong_quan", "canh_bao") and QApplication.activeModalWidget() is None:
+            self.man_hinh[self.ma_dang_mo].lam_moi()
+        self._nhac_viec()
+
+    def _nhac_viec(self) -> None:
+        if self._nhip.isActive():
+            self.nhac.xem(self.canh_bao, bool(self.kho.cai_dat.bao_windows))
+
+    def _mo_tu_nhac(self) -> None:
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized | Qt.WindowState.WindowActive)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        if QApplication.activeModalWidget() is None:
+            self.mo("canh_bao")
 
     def dong_viec_nen(self) -> None:
-        """Tắt camera, trạm điện thoại, đồng hồ trước khi đóng cửa sổ hoặc chuyển sổ."""
+        """Tắt đồng hồ, biểu tượng nhắc việc trước khi đóng cửa sổ hoặc chuyển sổ."""
         self._nhip.stop()
-        self.man_hinh["quet_ma"].dong()
+        self.nhac.dong()
 
     def closeEvent(self, e):  # noqa: N802
         self.dong_viec_nen()

@@ -12,7 +12,7 @@ def main() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     os.environ["NGHIPHEP_TAT_AM_THANH"] = "1"
     os.environ["NGHIPHEP_THU_MUC_DU_LIEU"] = tempfile.mkdtemp()
-    from dangkynghiphep.bao_cao import giay_in, ma_qr
+    from dangkynghiphep.bao_cao import giay_in
     from dangkynghiphep.du_lieu.so_mau import mo_so
     from dangkynghiphep.giao_dien import don_nghi
     from dangkynghiphep.giao_dien.cua_so_chinh import PHAN_HE, CuaSoChinh
@@ -36,25 +36,22 @@ def main() -> None:
         if ma == "dang_ky":
             chup("02a-dang-ky-trong")
             cs.man_hinh[ma].chon(kho.cac_quan_nhan()[9]["id"])
-        if ma == "quet_ma":
-            cs.man_hinh[ma].xem_ma(kho.cac_don(("dang_nghi",))[0]["ma"])
-            cs.man_hinh[ma]._ve_tram("http://192.168.1.20:8765/Ab3dE_9k")
         chup(f"{i:02d}-{ma.replace('_', '-')}")
         if ma == "so_theo_doi":
             cs.man_hinh[ma]._doi_kieu("lich")
             chup("04b-lich-thang")
-    for ten, tt in (("09-chi-tiet-cho-duyet", ("cho_chi_huy",)), ("10-chi-tiet-dang-nghi", ("dang_nghi",))):
-        hop = don_nghi.ChiTietDon(cs, kho, kho.cac_don(tt)[0]["id"])
+    for ten, tt in (("08-chi-tiet-dang-nghi", "dang_nghi"), ("09-chi-tiet-da-ve", "da_ve")):
+        hop = don_nghi.ChiTietDon(cs, kho, kho.cac_don((tt,))[0]["id"])
         hop.show()
         hop.setWindowOpacity(1)
         chup(ten, hop)
         hop.close()
-    d = kho.cac_don(("da_duyet",))
-    chup("11-giay-nghi-phep", don_nghi._XemGiay(next(x for x in d if x["loai"] == "phep"), kho))
-    chup("12-giay-tranh-thu", don_nghi._XemGiay(next(x for x in d if x["loai"] == "tranh_thu"), kho))
-    giay_in.xuat_the(dich / "the-qr.pdf", kho.cac_quan_nhan()[:12], kho.cai_dat)
-    giay_in.xuat_giay_nghi(dich / "giay-nghi.pdf", d[0], kho.cai_dat)
-    ma_qr.anh("QN0001").save(str(dich / "ma-qr.png"))
+    d = kho.cac_don(("da_duyet",))[0]
+    cs.mo("dang_ky", False)
+    cs.man_hinh["dang_ky"].sua(d["id"])
+    chup("02b-sua-dot-nghi")
+    chup("10-giay-nghi", don_nghi._XemGiay(d, kho))
+    giay_in.xuat_giay_nghi(dich / "giay-nghi.pdf", d, kho.cai_dat)
     cs.close()
     kho.dong()
     print(f"Đã chụp vào {dich}/")

@@ -14,13 +14,13 @@ CREATE TABLE IF NOT EXISTS don_vi (
     id INTEGER PRIMARY KEY,
     ten TEXT NOT NULL UNIQUE,
     ky_hieu TEXT NOT NULL DEFAULT '',
-    la_dai_doi INTEGER NOT NULL DEFAULT 1,      -- 1: đơn của đơn vị này qua chỉ huy đại đội trước
+    la_dai_doi INTEGER NOT NULL DEFAULT 1,      -- không còn dùng từ bản 0.2
     thu_tu INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS quan_nhan (
     id INTEGER PRIMARY KEY,
-    ma TEXT NOT NULL UNIQUE,                    -- in trên thẻ QR, ví dụ QN0012
+    ma TEXT NOT NULL UNIQUE,                    -- ví dụ QN0012
     ho_ten TEXT NOT NULL,
     loai TEXT NOT NULL DEFAULT 'si_quan',
     cap_bac TEXT NOT NULL DEFAULT '',

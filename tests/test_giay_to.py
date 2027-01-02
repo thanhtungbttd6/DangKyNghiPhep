@@ -1,6 +1,5 @@
 from datetime import date
 
-import pytest
 from openpyxl import load_workbook
 
 
@@ -36,20 +35,7 @@ def test_xuat_thong_ke(mau, thu_muc):
     assert "Nguyễn Văn Hải" in " ".join(c.text for t in d.tables for r in t.rows for c in r.cells)
 
 
-@pytest.mark.parametrize("ma", ["QN0012", "P27-0012", "T27-0001", "http://192.168.1.20:8765/Ab3dE_9k"])
-def test_ma_qr_tao_ra_thi_doc_lai_duoc(app, ma):
-    import numpy as np
-    from PySide6.QtGui import QImage
-
-    from dangkynghiphep.bao_cao import ma_qr
-    from dangkynghiphep.giao_dien.may_quet import doc_ma
-    a = ma_qr.anh(ma, 260).toImage().convertToFormat(QImage.Format.Format_Grayscale8)
-    m = np.frombuffer(a.constBits(), np.uint8).reshape(a.height(), a.bytesPerLine())[:, :a.width()]
-    assert doc_ma(np.pad(m, 40, constant_values=255)) == ma
-
-
-def test_in_giay_va_the(app, mau, thu_muc):
+def test_in_giay_nghi(app, mau, thu_muc):
     from dangkynghiphep.bao_cao import giay_in
-    for f in (giay_in.xuat_giay_nghi(thu_muc / "g.pdf", mau.cac_don(("da_duyet",))[0], mau.cai_dat),
-              giay_in.xuat_the(thu_muc / "t.pdf", mau.cac_quan_nhan(), mau.cai_dat)):
-        assert f.read_bytes().startswith(b"%PDF")
+    f = giay_in.xuat_giay_nghi(thu_muc / "g.pdf", mau.cac_don(("da_duyet",))[0], mau.cai_dat)
+    assert f.read_bytes().startswith(b"%PDF")

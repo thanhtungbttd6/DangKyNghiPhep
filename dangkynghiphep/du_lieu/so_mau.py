@@ -1,6 +1,6 @@
 """Mở dữ liệu thật hoặc dữ liệu mẫu. Hai sổ là hai file riêng nên không bao giờ lẫn vào nhau.
 
-Dữ liệu mẫu luôn sát hôm nay: nếu người xem chưa sửa gì thì sang ngày mới tạo lại; đã thử đăng ký, duyệt… thì giữ nguyên
+Dữ liệu mẫu luôn sát hôm nay: nếu người xem chưa sửa gì thì sang ngày mới tạo lại; đã thử nhập, sửa… thì giữ nguyên
 và dời mọi ngày tháng theo số ngày đã trôi qua.
 """
 
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from dangkynghiphep import __version__
 from dangkynghiphep.cau_hinh import duong_dan_csdl
 from dangkynghiphep.du_lieu import du_lieu_mau
 from dangkynghiphep.du_lieu.kho import Kho
@@ -22,6 +23,8 @@ def mo_so(loai: str, moi: bool = False, bay_gio: datetime | None = None) -> Kho:
     if duong_dan.exists() and not moi:
         kho = Kho(duong_dan)
         ngay_cu = kho.lay_thong_tin("mau_ngay")
+        if kho.lay_thong_tin("mau_ban") != __version__:      # bản mới đổi cách dùng thì mẫu cũ không còn khớp
+            ngay_cu = ""
         if ngay_cu == bay_gio.date().isoformat():
             return kho
         if ngay_cu and kho.lay_thong_tin("mau_dau") != _dau_vet(kho):
@@ -33,7 +36,7 @@ def mo_so(loai: str, moi: bool = False, bay_gio: datetime | None = None) -> Kho:
         duong_dan.with_name(duong_dan.name + duoi).unlink(missing_ok=True)
     kho = Kho(duong_dan)
     du_lieu_mau.nap(kho, bay_gio)
-    kho.dat_thong_tin(mau_ngay=bay_gio.date().isoformat(), mau_dau=_dau_vet(kho))
+    kho.dat_thong_tin(mau_ngay=bay_gio.date().isoformat(), mau_dau=_dau_vet(kho), mau_ban=__version__)
     return kho
 
 

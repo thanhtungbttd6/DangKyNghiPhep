@@ -1,3 +1,3 @@
-"""Sổ nghỉ phép – đăng ký, xét duyệt, theo dõi, thống kê nghỉ phép và nghỉ tranh thủ cấp tiểu đoàn trở xuống."""
+"""Sổ nghỉ phép – ghi sổ, nhắc hạn, thống kê nghỉ phép và nghỉ tranh thủ cấp tiểu đoàn trở xuống."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

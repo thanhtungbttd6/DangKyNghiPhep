@@ -1,4 +1,4 @@
-"""Màn Quân nhân: danh sách sĩ quan, QNCN; thêm, sửa, nhập từ Excel, in thẻ QR."""
+"""Màn Quân nhân: danh sách sĩ quan, QNCN; thêm, sửa, nhập từ Excel."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QVBoxLayout, QWidget, QFileDialog
 
-from dangkynghiphep.bao_cao import giay_in, ma_qr
 from dangkynghiphep.du_lieu import excel
 from dangkynghiphep.giao_dien import bieu_tuong
 from dangkynghiphep.giao_dien.chu_de import M, phong
@@ -16,7 +15,7 @@ from dangkynghiphep.giao_dien.do_hoa import ThanhPhep
 from dangkynghiphep.giao_dien.don_nghi import DongDon, hoi_noi_luu, mo_file
 from dangkynghiphep.giao_dien.hieu_ung import thong_bao
 from dangkynghiphep.giao_dien.hop_thoai import HopThoai, bao_loi, hoi_xac_nhan
-from dangkynghiphep.giao_dien.man_hinh.co_so import ManHinh, don_sach, hang, nhan, o_chon, o_chu, truong
+from dangkynghiphep.giao_dien.man_hinh.co_so import ManHinh, chu_cai, don_sach, hang, nhan, o_chon, o_chu, truong
 from dangkynghiphep.giao_dien.thanh_phan import NutBieuTuong, The, TrangThaiTrong, nut, o_bang, tao_bang
 from dangkynghiphep.nghiep_vu import danh_muc, phep, thong_ke
 from dangkynghiphep.nghiep_vu.thoi_gian import khoang, so_nam
@@ -47,7 +46,7 @@ class SuaQuanNhan(HopThoai):
         self.cong.setCurrentIndex(max(0, self.cong.findData(g.get("cong_them", 0))))
         self.than.addLayout(hang(truong("Họ và tên", self.ho_ten), truong("Đơn vị", self.don_vi)))
         self.than.addLayout(hang(truong("Cấp bậc", self.cap_bac), truong("Chức vụ", self.chuc_vu), truong("Đối tượng", self.loai)))
-        self.than.addLayout(hang(truong("Năm sinh", self.nam_sinh, "Cần khi đăng ký bằng điện thoại"),
+        self.than.addLayout(hang(truong("Năm sinh", self.nam_sinh),
                                  truong("Nhập ngũ", self.nhap_ngu, "Để tính số ngày phép năm"),
                                  truong("Phép cộng thêm", self.cong, "Khi đơn vị ở xa nhà")))
         self.than.addLayout(hang(truong("Quê quán", self.que), truong("Điện thoại", self.sdt)))
@@ -92,10 +91,6 @@ class ManHinhQuanNhan(ManHinh):
         self.don_vi.setMinimumWidth(180)
         self.don_vi.currentIndexChanged.connect(self._ve)
         h.addWidget(self.don_vi)
-        b = nut("In thẻ QR", "phu", "qr-code")
-        b.setToolTip("In thẻ cho mọi đồng chí đang hiện trong danh sách")
-        b.clicked.connect(lambda: self.in_the(self.ds))
-        h.addWidget(b)
         self.than.addLayout(h)
         self.bang = tao_bang(["Họ và tên", "Cấp bậc", "Chức vụ", "Đơn vị", "Còn phép"], 0)
         for cot, rong in ((1, 104), (2, 216), (3, 168), (4, 88)):
@@ -118,6 +113,12 @@ class ManHinhQuanNhan(ManHinh):
         self.bang.setColumnWidth(1, 98 if hep else 104)
         self.bang.setColumnWidth(2, 196 if hep else 216)
         self.bang.setColumnHidden(3, hep)       # cửa sổ hẹp: đơn vị đã có ở ô lọc và hồ sơ bên phải
+
+    def xem(self, quan_nhan_id: int) -> None:
+        """Mở hồ sơ một người (từ màn Cảnh báo)."""
+        self.chon_id = quan_nhan_id
+        self.tim.clear()
+        self.don_vi.setCurrentIndex(0)
 
     def lam_moi(self) -> None:
         chon = self.don_vi.currentData()
@@ -171,19 +172,16 @@ class ManHinhQuanNhan(ManHinh):
         c.addWidget(nhan(q["chuc_vu"], 13, mau=M.CHU_PHU, xuong_dong=True))
         c.addStretch(1)
         h.addLayout(c, 1)
-        qr = nhan()
-        qr.setPixmap(ma_qr.anh(q["ma"], 92))
-        qr.setToolTip(f"Mã {q['ma']}")
-        h.addWidget(qr, 0, Qt.AlignmentFlag.AlignTop)
+        h.addWidget(chu_cai(q["ho_ten"], 56), 0, Qt.AlignmentFlag.AlignTop)
         self.ho_so.addLayout(h)
         p = self.kho.phep_nam(q, date.today().year)
         self.ho_so.addWidget(nhan(f"Còn {p['con']} ngày phép năm {p['nam']}", 15, DAM))
         t = ThanhPhep()
         t.dat(p)
         self.ho_so.addWidget(t)
-        self.ho_so.addWidget(nhan(f"Cả năm {p['tieu_chuan']}, đã nghỉ {p['da_dung']}"
-                                  + (f", đang chờ {p['dang_cho']}" if p["dang_cho"] else ""), 12.5, mau=M.CHU_PHU))
-        for ten, v in (("Mã", q["ma"]), ("Đơn vị", q["don_vi"]), ("Năm sinh", q["nam_sinh"]),
+        self.ho_so.addWidget(nhan(f"Cả năm {p['tieu_chuan']}, đã dùng {p['da_dung']}"
+                                  + (f", chưa duyệt {p['dang_cho']}" if p["dang_cho"] else ""), 12.5, mau=M.CHU_PHU))
+        for ten, v in (("Đơn vị", q["don_vi"]), ("Năm sinh", q["nam_sinh"]),
                        ("Nhập ngũ", f"{q['nhap_ngu'][5:]}/{q['nhap_ngu'][:4]}, {so_nam(q['nhap_ngu'], date.today())} năm" if q["nhap_ngu"] else ""),
                        ("Quê quán", q["que_quan"]), ("Điện thoại", q["so_dien_thoai"])):
             h = QHBoxLayout()
@@ -192,14 +190,14 @@ class ManHinhQuanNhan(ManHinh):
             h.addWidget(a, 0, Qt.AlignmentFlag.AlignTop)
             h.addWidget(nhan(str(v or "Chưa ghi"), 13.5, xuong_dong=True), 1)
             self.ho_so.addLayout(h)
-        b = nut("Đăng ký nghỉ", "chinh", "calendar-plus")
-        b.clicked.connect(lambda: self.di_toi.emit("dang_ky", (q["id"], "may")))
+        b = nut("Nhập đợt nghỉ", "chinh", "calendar-plus")
+        b.clicked.connect(lambda: self.di_toi.emit("dang_ky", q["id"]))
         self.ho_so.addWidget(b)
         w = QWidget()
         h = QHBoxLayout(w)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(6)
-        for chu, ten, viec in (("Sửa", "pencil", self.sua), ("Thẻ QR", "id-card", lambda: self.in_the([q]))):
+        for chu, ten, viec in (("Sửa hồ sơ", "pencil", self.sua),):
             b = nut(chu, "", ten)
             b.clicked.connect(viec)
             h.addWidget(b, 1)
@@ -211,7 +209,7 @@ class ManHinhQuanNhan(ManHinh):
         if cu:
             self.ho_so.addWidget(nhan("Lần nghỉ gần đây", 13.5, DAM))
         for d in cu:
-            w = DongDon(d, self.kho, khoang(d["tu_ngay"], d["den_ngay"]), co_chip=False, chinh=danh_muc.LOAI_NGHI[d["loai"]])
+            w = DongDon(d, khoang(d["tu_ngay"], d["den_ngay"]), co_chip=False, chinh=danh_muc.LOAI_NGHI[d["loai"]])
             w.bam.connect(lambda i: self.di_toi.emit("don", i))
             self.ho_so.addWidget(w)
 
@@ -247,17 +245,6 @@ class ManHinhQuanNhan(ManHinh):
             return
         self.lam_moi()
         self.da_doi.emit()
-
-    def in_the(self, ds: list[dict]) -> None:
-        if not ds:
-            return
-        dich = hoi_noi_luu(self, "Lưu thẻ QR", f"The-QR-{ds[0]['ma'] if len(ds) == 1 else f'{len(ds)}-dong-chi'}.pdf", "PDF (*.pdf)")
-        if dich:
-            try:
-                mo_file(giay_in.xuat_the(dich, ds, self.kho.cai_dat))
-                thong_bao(self, "thanh_cong", f"Đã tạo {len(ds)} thẻ QR", "In ra giấy A4, cắt theo viền và ép nhựa để dùng lâu.")
-            except ValueError as loi:
-                bao_loi(self, "Chưa lưu được", str(loi))
 
     def nhap_excel(self) -> None:
         if not self._can_don_vi():

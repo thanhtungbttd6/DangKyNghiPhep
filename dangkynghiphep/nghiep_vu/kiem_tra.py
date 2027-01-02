@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from dangkynghiphep.nghiep_vu import danh_muc
 from dangkynghiphep.nghiep_vu.phep import CaiDat, so_ngay_nghi, vang_ngay
@@ -32,9 +32,11 @@ def xem_don(don: dict, quan_nhan: dict, cac_don: list[dict], dong_doi: list[dict
     khac = [d for d in cac_don if d["id"] != don.get("id")]
 
     for d in khac:
-        if d["quan_nhan_id"] == quan_nhan["id"] and d["trang_thai"] != "da_ve" \
-                and ngay(d["tu_ngay"]) <= den and ngay(d["den_ngay"]) >= tu:
-            kq.append(NhanXet(CHAN, f"Đồng chí đã có đơn {danh_muc.LOAI_NGHI[d['loai']].lower()} "
+        dau, cuoi = ngay(d["tu_ngay"]), ngay(d["den_ngay"])
+        if d["trang_thai"] == "da_ve" and d["ve_luc"]:
+            cuoi = ngay(d["ve_luc"]) - timedelta(ngay(d["ve_luc"]) > dau)       # đã về thì đi lại ngay hôm về được
+        if d["quan_nhan_id"] == quan_nhan["id"] and dau <= den and cuoi >= tu:
+            kq.append(NhanXet(CHAN, f"Đồng chí đã có đợt {danh_muc.LOAI_NGHI[d['loai']].lower()} "
                                     f"{khoang(d['tu_ngay'], d['den_ngay'])} trùng ngày."))
             break
     if loai == "phep":
@@ -57,7 +59,8 @@ def xem_don(don: dict, quan_nhan: dict, cac_don: list[dict], dong_doi: list[dict
 
     kq += _quan_so(quan_nhan, khac, dong_doi, tu, den, cd)
     if tu < hom_nay:
-        kq.append(NhanXet(NHAC, f"Ngày đi {viet(tu)} đã qua. Chỉ dùng khi ghi bổ sung vào sổ."))
+        kq.append(NhanXet(NHAC, "Đợt nghỉ này đã qua, sẽ ghi là đã về đúng hẹn." if den < hom_nay else
+                          f"Ngày đi {viet(tu)} đã qua, sẽ ghi là đang nghỉ."))
     return sorted(kq, key=lambda n: (CHAN, NHAC, TOT).index(n.muc))
 
 

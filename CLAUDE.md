@@ -4,14 +4,14 @@
 
 ## 1. Dự án
 
-**Sổ nghỉ phép**: phần mềm máy tính (Windows, PySide6, SQLite) đăng ký, xét duyệt, quản lý, thống kê nghỉ phép và nghỉ tranh thủ
-của sĩ quan, QNCN cấp tiểu đoàn trở xuống. Phân tích: `docs/01-phan-tich.md`. Việc đã làm, sẽ làm: `docs/02-ke-hoach.md`.
+**Sổ nghỉ phép**: phần mềm máy tính (Windows, PySide6, SQLite) ghi sổ, nhắc hạn, thống kê nghỉ phép và nghỉ tranh thủ
+của sĩ quan, QNCN cấp tiểu đoàn trở xuống. **Một người dùng (người duyệt), một máy, nhập tay**: không thêm lại đăng ký từ xa, duyệt
+nhiều cấp, mã QR nếu chủ dự án không yêu cầu. Phân tích: `docs/01-phan-tich.md`. Việc đã làm, sẽ làm: `docs/02-ke-hoach.md`.
 Chủ dự án không rành kỹ thuật, trả lời bằng **tiếng Việt**, dễ hiểu; chỉ làm việc được yêu cầu.
 
 ## 2. Ràng buộc bắt buộc
 
-1. **Không gọi ra Internet**: không telemetry, tự cập nhật, tải phông, API, dịch vụ AI. Chỗ duy nhất mở mạng là
-   `dich_vu/tram_dien_thoai.py`: chỉ nghe ở địa chỉ nội bộ, mặc định tắt, không hiện thông tin người khác.
+1. **Không gọi ra Internet**: không telemetry, tự cập nhật, tải phông, API, dịch vụ AI. Không mở cổng mạng.
 2. **Không đưa dữ liệu thật lên git** (kho mã công khai): `du-lieu/`, `*.db`, file Word / Excel / PDF. Dữ liệu mẫu chỉ dùng tên,
    số điện thoại giả (đầu 0900).
 3. **Sổ thật mới phải trống hoàn toàn.** Không bao giờ chép dữ liệu giữa sổ thật và sổ mẫu.
@@ -33,24 +33,25 @@ Biến `NGHIPHEP_THU_MUC_DU_LIEU` đổi thư mục dữ liệu, `NGHIPHEP_TAT_A
 
 ## 4. Cấu trúc
 
-Phụ thuộc một chiều: `giao_dien → bao_cao, dich_vu → du_lieu → nghiep_vu` (`bao_cao/giay_in.py` dùng thêm phông, màu của `giao_dien/chu_de.py`).
+Phụ thuộc một chiều: `giao_dien → bao_cao → du_lieu → nghiep_vu` (`bao_cao/giay_in.py` dùng thêm phông, màu của `giao_dien/chu_de.py`).
 
 | Thư mục | Vai trò |
 |---|---|
-| `nghiep_vu` | Thuần Python, không I/O. `danh_muc` (mã ↔ nhãn), `phep` (`CaiDat`, tiêu chuẩn, `cac_buoc`, `buoc_sau`, `qua_han`), `kiem_tra.xem_don` (nhận xét chặn / nhắc / tốt), `thong_ke`, `thoi_gian`, `van_ban`, `bao_mat` |
+| `nghiep_vu` | Thuần Python, không I/O. `danh_muc` (mã ↔ nhãn), `phep` (`CaiDat`, tiêu chuẩn, `qua_han`), `canh_bao.lap` (mọi cảnh báo, nhóm ở `NHOM`), `kiem_tra.xem_don` (nhận xét chặn / nhắc / tốt), `thong_ke`, `thoi_gian`, `van_ban` |
 | `du_lieu` | `kho.Kho` giữ **mọi câu SQL**; `csdl` (bảng, nâng cấp), `so_mau.mo_so("that" / "mau")`, `du_lieu_mau`, `excel` (nhập), `sao_luu` |
-| `bao_cao` | `ma_qr`, `giay_in` (giấy nghỉ A5, thẻ QR A4), `bang_bieu` (Word, Excel) |
-| `dich_vu` | `tram_dien_thoai`: trang đăng ký cho điện thoại trong Wi-Fi nội bộ |
-| `giao_dien` | `chu_de` (màu, phông, QSS), `thanh_phan`, `hop_thoai`, `hieu_ung`, `do_hoa` (hình tự vẽ), `don_nghi` (dòng đơn, hộp chi tiết, duyệt, in), `may_quet` (camera), `cua_so_chinh` (`PHAN_HE`), `man_hinh/*` |
+| `bao_cao` | `giay_in` (giấy nghỉ A5), `bang_bieu` (Word, Excel) |
+| `giao_dien` | `chu_de` (màu, phông, QSS), `thanh_phan`, `hop_thoai`, `hieu_ung`, `do_hoa` (hình tự vẽ), `don_nghi` (dòng đợt nghỉ, hộp chi tiết, ghi về, in), `nhac_viec` (thông báo góc màn hình), `cua_so_chinh` (`PHAN_HE`), `man_hinh/*` |
 | `cong_cu` | `chuan_bi` (chay.bat gọi), `chup_giao_dien` |
 
 ## 5. Dữ liệu
 
 - Bảng: `thong_tin`, `don_vi`, `quan_nhan`, `don_nghi`, `dien_bien`. Ngày `YYYY-MM-DD`, lúc `YYYY-MM-DDTHH:MM:SS`, nhập ngũ `YYYY-MM`.
-- Trạng thái: `cho_don_vi → cho_chi_huy → cho_cap_tren → da_duyet → dang_nghi → da_ve`, cùng `khong_duyet`, `da_huy`. **Không đổi mã đã lưu.**
-- Đổi trạng thái chỉ qua `Kho.dong_y / khong_duyet / huy / ghi_di / ghi_ve / quay_lai` để luôn có dòng trong `dien_bien`.
+- Trạng thái: `da_duyet` (Sắp nghỉ) `→ dang_nghi → da_ve`, cùng `da_huy`. Sổ từ bản 0.1 còn có thể có `cho_don_vi`, `cho_chi_huy`, `cho_cap_tren`,
+  `khong_duyet`: vẫn phải đọc được. **Không đổi mã đã lưu.**
+- `dang_nghi` tự đặt bởi `Kho.cap_nhat_ngay_di` (gọi khi mở và mỗi phút).
+- Đổi trạng thái chỉ qua `Kho.dang_ky / sua_don / dong_y / huy / ghi_ve / quay_lai` để luôn có dòng trong `dien_bien`.
 - Số ngày phép còn lại tính lại từ các đơn mỗi lần, không lưu số dư.
-- Mã QR: `QN0012` (người), `P27-0012` (phép), `T27-0012` (tranh thủ). Chỉ dùng chữ không bị bộ gõ tiếng Việt đổi khi súng quét gõ vào.
+- Số hiệu: `QN0012` (người), `P27-0012` (phép), `T27-0012` (tranh thủ).
 - Lỗi nghiệp vụ là `ValueError` với lời cho cán bộ; giao diện hiện bằng `bao_loi`.
 - Đổi bảng: tăng `PHIEN_BAN_LUOC_DO`, viết bước nâng cấp giữ dữ liệu cũ, thêm test.
 - Sổ mẫu luôn sát hôm nay: chưa ai sửa thì tạo lại, đã sửa thì dời ngày.
@@ -69,7 +70,7 @@ Tên tiếng Việt không dấu, `snake_case` cho hàm, `PascalCase` cho lớp;
 
 ## 8. Kiểm thử và quy trình
 
-- `test_nghiep_vu`, `test_kho`, `test_giay_to` (Excel, Word, QR, PDF), `test_tram_dien_thoai`, `test_giao_dien` (mở mọi màn ở cả hai sổ, đi trọn một đợt nghỉ).
+- `test_nghiep_vu` (cả cảnh báo), `test_kho`, `test_giay_to` (Excel, Word, PDF), `test_giao_dien` (mở mọi màn ở cả hai sổ, đi trọn một đợt nghỉ).
 - Hộp thoại `exec()` chờ người bấm: test giao diện đã thay bằng bản tự đồng ý, test mới đặt trong cùng file.
 - Mỗi việc một nhánh, một PR. Không bỏ qua test để cho qua. Sửa xong cập nhật `docs/02-ke-hoach.md` và bảng ở mục 4 nếu đổi cấu trúc.
 - Căn cứ tính phép là Thông tư 56/2025/TT-BQP. Khi sửa quy tắc, tra lại văn bản còn hiệu lực.

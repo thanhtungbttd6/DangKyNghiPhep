@@ -54,7 +54,7 @@ class ManHinhThongKe(ManHinh):
         h.setSpacing(16)
         self.so = {}
         for ma, ten, hinh, tong in (("phep", "Lượt nghỉ phép", "luggage", "lam"), ("tt", "Lượt tranh thủ", "house", "ngoc"),
-                                    ("ngay", "Ngày phép đã nghỉ", "calendar-days", "lam"), ("muon", "Về muộn", "clock", "ho_phach")):
+                                    ("ngay", "Ngày phép đã dùng", "calendar-days", "lam"), ("muon", "Về muộn", "clock", "ho_phach")):
             self.so[ma] = TheChiSo(ten, hinh, tong)
             h.addWidget(self.so[ma], 1)
         self.than.addLayout(h)
@@ -83,7 +83,7 @@ class ManHinhThongKe(ManHinh):
         h.addStretch(1)
         nhom = QButtonGroup(self)
         self.nut_loc = {}
-        for ma in ("tat_ca", "chua"):
+        for ma in ("tat_ca", "chua", "het"):
             b = self.nut_loc[ma] = nut("", "the_loc")
             b.setCheckable(True)
             b.setChecked(ma == self.loc)
@@ -91,8 +91,8 @@ class ManHinhThongKe(ManHinh):
             nhom.addButton(b)
             h.addWidget(b)
         t.noi_dung.addLayout(h)
-        self.bang = tao_bang(["Họ và tên", "Chức vụ", "Đơn vị", "Lượt phép", "Lượt tranh thủ", "Phép đã nghỉ", "Gần nhất"], 0)
-        for k, r in ((1, 216), (2, 168), (3, 96), (4, 126), (5, 122), (6, 112)):
+        self.bang = tao_bang(["Họ và tên", "Chức vụ", "Đơn vị", "Lượt phép", "Lượt tranh thủ", "Phép đã dùng", "Còn lại", "Gần nhất"], 0)
+        for k, r in ((1, 204), (2, 160), (3, 96), (4, 122), (5, 120), (6, 80), (7, 100)):
             self.bang.setColumnWidth(k, r)
         self.bang.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         t.noi_dung.addWidget(self.bang)
@@ -124,18 +124,20 @@ class ManHinhThongKe(ManHinh):
         ky = khoang(s["tu"], s["den"])
         self.so["phep"].dat(s["lan_phep"], ky)
         self.so["tt"].dat(s["lan_tranh_thu"], ky)
-        self.so["ngay"].dat(s["da_dung"], f"trên {s['tieu_chuan']} ngày của năm {s['nam']}")
+        self.so["ngay"].dat(s["da_dung"], f"trên {s['tieu_chuan']}, tính cả đợt sắp nghỉ")
         self.so["muon"].dat(s["ve_muon"], "so với giờ ghi trên giấy nghỉ")
         self.cot.dat(s["thang"])
-        self.ten_dv.setText(f"Ngày phép năm {s['nam']} đã nghỉ")
+        self.ten_dv.setText(f"Ngày phép năm {s['nam']} đã dùng")
         self.thanh.dat(s["don_vi"])
         self.nut_loc["tat_ca"].setText(f"Tất cả  {len(s['nguoi'])}")
         self.nut_loc["chua"].setText(f"Chưa nghỉ phép năm {s['nam']}  {len(s['chua_phep'])}")
-        ds = s["nguoi"] if self.loc == "tat_ca" else s["chua_phep"]
+        het = [n for n in s["nguoi"] if n["con"] <= 0]
+        self.nut_loc["het"].setText(f"Đã hết phép  {len(het)}")
+        ds = {"tat_ca": s["nguoi"], "chua": s["chua_phep"], "het": het}[self.loc]
         self.bang.setRowCount(len(ds))
         for i, n in enumerate(ds):
             for k, o in enumerate((o_bang(n["ho_ten"], True), o_bang(n["chuc_vu"]), o_bang(n["don_vi"]), o_bang(n["lan_phep"]),
-                                   o_bang(n["lan_tranh_thu"]), o_bang(f"{n['da_dung']} / {n['tieu_chuan']}"),
+                                   o_bang(n["lan_tranh_thu"]), o_bang(f"{n['da_dung']} / {n['tieu_chuan']}"), o_bang(n["con"]),
                                    o_bang(viet(n["gan_nhat"]) if n["gan_nhat"] else "Chưa nghỉ", mau=None if n["gan_nhat"] else M.CHU_MO))):
                 self.bang.setItem(i, k, o)
         self.bang.setFixedHeight(44 + 46 * max(1, len(ds)))

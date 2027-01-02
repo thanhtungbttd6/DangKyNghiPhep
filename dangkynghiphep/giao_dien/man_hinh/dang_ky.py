@@ -1,4 +1,4 @@
-"""Màn Đăng ký nghỉ: chọn người, chọn loại nghỉ, chọn ngày. Cột phải cho biết ngay đơn có ổn không."""
+"""Màn Nhập đợt nghỉ: chọn người, loại nghỉ, ngày rồi ghi vào sổ. Cột phải cho biết ngay có ổn không. Cũng dùng để sửa, gia hạn."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QHBoxLayout, QSpinB
 from dangkynghiphep.giao_dien import bieu_tuong
 from dangkynghiphep.giao_dien.chu_de import MAU_LOAI, M, phong
 from dangkynghiphep.giao_dien.do_hoa import LichThangNho, ThanhPhep
-from dangkynghiphep.giao_dien.don_nghi import ChiTietDon, danh_sach_nhan_xet
+from dangkynghiphep.giao_dien.don_nghi import ChiTietDon, DongDon, danh_sach_nhan_xet
 from dangkynghiphep.giao_dien.hieu_ung import thong_bao
 from dangkynghiphep.giao_dien.hop_thoai import bao_loi
 from dangkynghiphep.giao_dien.man_hinh.co_so import (
@@ -21,7 +21,7 @@ from dangkynghiphep.giao_dien.thanh_phan import The, nut
 from dangkynghiphep.nghiep_vu import danh_muc
 from dangkynghiphep.nghiep_vu.kiem_tra import CHAN
 from dangkynghiphep.nghiep_vu.phep import so_ngay_nghi, vang_ngay
-from dangkynghiphep.nghiep_vu.thoi_gian import cac_ngay
+from dangkynghiphep.nghiep_vu.thoi_gian import cac_ngay, khoang, ngay
 
 DAM = QFont.Weight.DemiBold
 HINH_LOAI = {"phep": "luggage", "tranh_thu": "house", "dac_biet": "heart-handshake"}
@@ -89,18 +89,19 @@ class DongNguoi(QWidget):
 
 
 class ManHinhDangKy(ManHinh):
-    TIEU_DE = "Đăng ký nghỉ"
-    MO_TA = "Chọn người, chọn loại nghỉ, chọn ngày rồi bấm Gửi đơn."
+    TIEU_DE = "Nhập đợt nghỉ"
+    MO_TA = "Chọn người, chọn loại nghỉ, chọn ngày rồi bấm Ghi vào sổ."
 
     def __init__(self, kho):
         super().__init__(kho, rong_ben=368)
         self.qn: dict | None = None
-        self.cach = "may"
+        self.dang_sua: int | None = None
+        self.vua_nhap: list[int] = []
         self._tu_dat = False
 
         # 1. Ai nghỉ
-        t = The("1. Ai xin nghỉ?")
-        self.tim = o_chu("Gõ tên hoặc mã quân nhân, hoặc quét thẻ QR bằng súng quét")
+        t = The("1. Ai nghỉ?")
+        self.tim = o_chu("Gõ tên rồi nhấn Enter")
         self.tim.setMinimumHeight(28)
         self.tim.addAction(bieu_tuong.icon("search", M.CHU_MO, 18), self.tim.ActionPosition.LeadingPosition)
         self.tim.textChanged.connect(self._tim)
@@ -164,15 +165,25 @@ class ManHinhDangKy(ManHinh):
         t.noi_dung.addWidget(self.thanh_phep)
         t.noi_dung.addWidget(self.chu_phep)
         self.ben.addWidget(t)
-        t = The("Xem trước khi gửi")
+        t = The("Xem trước khi ghi")
         self.nhan_xet = QVBoxLayout()
         self.nhan_xet.setSpacing(10)
         t.noi_dung.addLayout(self.nhan_xet)
-        self.nut_gui = nut("Gửi đơn", "chinh", "send")
+        self.nut_gui = nut("Ghi vào sổ", "chinh", "check")
         self.nut_gui.setMinimumHeight(46)
         self.nut_gui.clicked.connect(self.gui)
         t.noi_dung.addWidget(self.nut_gui)
+        self.nut_thoi = nut("Thôi, không sửa", "nhe")
+        self.nut_thoi.clicked.connect(self.bo_sua)
+        self.nut_thoi.hide()
+        t.noi_dung.addWidget(self.nut_thoi)
         self.ben.addWidget(t)
+        self.the_vua = The("Vừa nhập")
+        self.ds_vua = QVBoxLayout()
+        self.ds_vua.setSpacing(0)
+        self.the_vua.noi_dung.addLayout(self.ds_vua)
+        self.the_vua.hide()
+        self.ben.addWidget(self.the_vua)
         self.ben.addStretch(1)
 
         for o in (self.tu, self.den):
@@ -210,17 +221,13 @@ class ManHinhDangKy(ManHinh):
             self.ket_qua.addWidget(nhan(f"Còn {len(ds) - 5} đồng chí nữa, hãy gõ thêm.", 13, mau=M.CHU_MO))
 
     def _enter(self) -> None:
-        """Súng quét gõ mã rồi nhấn Enter; gõ tay thì Enter chọn người đầu tiên."""
-        q = self.kho.quan_nhan_theo_ma(self.tim.text())
-        if q:
-            self.chon(q["id"], "qr" if self.tim.text().strip().isupper() else "may")
-            return
+        """Gõ tên rồi nhấn Enter: chọn người đầu tiên trong danh sách."""
         ds = self.kho.cac_quan_nhan(tim=self.tim.text()) if self.tim.text().strip() else []
         if ds:
             self.chon(ds[0]["id"])
 
-    def chon(self, quan_nhan_id: int, cach: str = "may") -> None:
-        self.qn, self.cach = self.kho.quan_nhan(quan_nhan_id), cach
+    def chon(self, quan_nhan_id: int) -> None:
+        self.qn = self.kho.quan_nhan(quan_nhan_id)
         q = self.qn
         self.tim.hide()
         don_sach(self.ket_qua)
@@ -236,6 +243,7 @@ class ManHinhDangKy(ManHinh):
         h.addLayout(c, 1)
         b = nut("Đổi người", "nhe", "rotate-ccw")
         b.clicked.connect(self.bo_chon)
+        b.setVisible(not self.dang_sua)
         h.addWidget(b)
         self.ket_qua.addWidget(w)
         self.noi.setText(q["que_quan"])
@@ -243,7 +251,7 @@ class ManHinhDangKy(ManHinh):
         self._xem()
 
     def bo_chon(self) -> None:
-        self.qn, self.cach = None, "may"
+        self.qn = None
         self.tim.show()
         self.tim.clear()
         self._tim("")
@@ -304,7 +312,7 @@ class ManHinhDangKy(ManHinh):
                 "den_ngay": doc_ngay(self.den), "gio_di": self.gio_di.time().toString("HH:mm"),
                 "gio_ve": self.gio_ve.time().toString("HH:mm"), "ngay_duong": 0 if loai == "tranh_thu" else self.duong.value(),
                 "noi_nghi": self.noi.text(), "ly_do": self.ly_do.currentText(), "phuong_tien": self.phuong_tien.currentText(),
-                "so_dien_thoai": self.sdt.text(), "cach_dang_ky": self.cach}
+                "so_dien_thoai": self.sdt.text(), **({"id": self.dang_sua} if self.dang_sua else {})}
 
     def _xem(self, *_a) -> None:
         d = self._du_lieu()
@@ -324,10 +332,10 @@ class ManHinhDangKy(ManHinh):
         self.thanh_phep.setVisible(co)
         self.chu_phep.setVisible(bool(self.qn))
         if co:
-            p = self.kho.phep_nam(self.qn, tu.year)
+            p = self.kho.phep_nam(self.qn, tu.year, self.dang_sua)
             self.thanh_phep.dat(p, so)
-            self.chu_phep.setText(f"Phép năm {tu.year}: cả năm {p['tieu_chuan']} ngày, đã nghỉ {p['da_dung']}"
-                                  + (f", đang chờ duyệt {p['dang_cho']}" if p["dang_cho"] else "") + ".")
+            self.chu_phep.setText(f"Phép năm {tu.year}: cả năm {p['tieu_chuan']} ngày, đã dùng {p['da_dung']}"
+                                  + (f", chưa duyệt {p['dang_cho']}" if p["dang_cho"] else "") + ".")
         else:
             self.chu_phep.setText(f"Chấm vàng là ngày đã có người khác ở {self.qn['don_vi']} nghỉ." if self.qn else "")
         if self.qn:
@@ -336,23 +344,85 @@ class ManHinhDangKy(ManHinh):
             self.nut_gui.setEnabled(not any(n.muc == CHAN for n in ds))
         else:
             don_sach(self.nhan_xet)
-            self.nhan_xet.addWidget(nhan("Hãy chọn người xin nghỉ. Phần mềm sẽ kiểm tra số ngày phép, trùng lịch và quân số.", 13.5,
+            self.nhan_xet.addWidget(nhan("Hãy chọn người nghỉ. Phần mềm sẽ kiểm tra số ngày phép, trùng lịch và quân số.", 13.5,
                                          mau=M.CHU_PHU, xuong_dong=True))
             self.nut_gui.setEnabled(False)
 
+    # ---------- ghi, sửa ----------
+    def sua(self, don_id: int) -> None:
+        """Mở một đợt đã nhập để sửa ngày, gia hạn…"""
+        d = self.kho.don(don_id)
+        self.bo_sua()
+        self.dang_sua = don_id
+        self.nut_loai[d["loai"]].setChecked(True)
+        self._doi_loai()
+        self.chon(d["quan_nhan_id"])
+        self.duong.setValue(d["ngay_duong"])
+        self._tu_dat = True
+        dat_ngay(self.tu, ngay(d["tu_ngay"]))
+        dat_ngay(self.den, ngay(d["den_ngay"]))
+        self._tu_dat = False
+        self.gio_di.setTime(QTime.fromString(d["gio_di"], "HH:mm"))
+        self.gio_ve.setTime(QTime.fromString(d["gio_ve"], "HH:mm"))
+        for o, v in ((self.noi, d["noi_nghi"]), (self.sdt, d["so_dien_thoai"])):
+            o.setText(v)
+        self.ly_do.setCurrentText(d["ly_do"])
+        self.phuong_tien.setCurrentText(d["phuong_tien"])
+        self.tieu_de.tieu_de.setText(f"Sửa đợt nghỉ {d['ma']}")
+        self.tieu_de.mo_ta.setText("Gia hạn thì đổi ngày về, rồi bấm Lưu thay đổi.")
+        self.nut_gui.setText(" Lưu thay đổi")
+        self.nut_thoi.show()
+        self._xem()
+
+    def bo_sua(self) -> None:
+        if self.dang_sua:
+            self.dang_sua = None
+            self.duong.setValue(0)
+            self.bo_chon()
+            self._doi_loai()
+        self.tieu_de.tieu_de.setText(self.TIEU_DE)
+        self.tieu_de.mo_ta.setText(self.MO_TA)
+        self.nut_gui.setText(" Ghi vào sổ")
+        self.nut_thoi.hide()
+
     def gui(self) -> None:
+        sua = self.dang_sua
         try:
-            don_id = self.kho.dang_ky(self._du_lieu())
+            if sua:
+                self.kho.sua_don(sua, self._du_lieu())
+                don_id = sua
+            else:
+                don_id = self.kho.dang_ky(self._du_lieu())
         except ValueError as loi:
-            bao_loi(self, "Chưa gửi được đơn", str(loi))
+            bao_loi(self, "Chưa ghi được", str(loi))
             return
         d = self.kho.don(don_id)
-        thong_bao(self, "thanh_cong", f"Đã gửi đơn {d['ma']}", f"{d['ho_ten']}: {danh_muc.ten_trang_thai(d['trang_thai'], self.kho.cai_dat.cap).lower()}.")
+        thong_bao(self, "thanh_cong", "Đã lưu thay đổi" if sua else "Đã ghi vào sổ",
+                  f"{d['ho_ten']}, {danh_muc.LOAI_NGHI[d['loai']].lower()} {khoang(d['tu_ngay'], d['den_ngay'])}.")
+        if don_id in self.vua_nhap:
+            self.vua_nhap.remove(don_id)
+        self.vua_nhap.insert(0, don_id)
+        self.bo_sua()
         self.bo_chon()
+        self._ve_vua_nhap()
         self.da_doi.emit()
+
+    def _ve_vua_nhap(self) -> None:
+        don_sach(self.ds_vua)
+        self.the_vua.setVisible(bool(self.vua_nhap))
+        for i in self.vua_nhap[:4]:
+            d = self.kho.don(i)
+            w = DongDon(d, khoang(d["tu_ngay"], d["den_ngay"]))
+            w.bam.connect(self._mo_don)
+            self.ds_vua.addWidget(w)
+
+    def _mo_don(self, don_id: int) -> None:
         hop = ChiTietDon(self, self.kho, don_id)
         hop.da_doi.connect(self.da_doi)
+        hop.sua.connect(self.sua)
         hop.exec()
+        self._ve_vua_nhap()
+        self._xem()
 
     def lam_moi(self) -> None:
         if self.qn:
@@ -360,6 +430,7 @@ class ManHinhDangKy(ManHinh):
             self.qn = q if q["dang_cong_tac"] else None
             if not self.qn:
                 self.bo_chon()
+        self._ve_vua_nhap()
         self._xem()
         if not self.qn:
             self.tim.setFocus()

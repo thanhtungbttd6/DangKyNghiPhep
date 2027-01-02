@@ -1,4 +1,4 @@
-"""Màn Cài đặt: tên đơn vị, cách duyệt, số ngày phép, các đơn vị trực thuộc, mã PIN, sao lưu."""
+"""Màn Cài đặt: tên đơn vị, nhắc việc, số ngày phép, các đơn vị trực thuộc, sao lưu."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from dangkynghiphep.giao_dien.chu_de import M, phong
 from dangkynghiphep.giao_dien.hieu_ung import thong_bao
 from dangkynghiphep.giao_dien.hop_thoai import HopThoai, bao_loi, hoi_xac_nhan
 from dangkynghiphep.giao_dien.man_hinh.co_so import (
-    ManHinh, chip_hinh, don_sach, hang, nhan, o_chon, o_chu, quen_pin, qua_pin, truong,
+    ManHinh, chip_hinh, don_sach, hang, nhan, o_chon, o_chu, truong,
 )
 from dangkynghiphep.giao_dien.thanh_phan import NutBieuTuong, The, nut
 from dangkynghiphep.nghiep_vu.thoi_gian import viet_luc
@@ -51,8 +51,7 @@ class ManHinhCaiDat(ManHinh):
 
         self.o = {
             "ten_don_vi": o_chu("Tiểu đoàn 1"), "cap_tren": o_chu("Trung đoàn…"), "dia_danh": o_chu("Ghi ở dòng ngày tháng"),
-            "cap": o_chon([("Tiểu đoàn", "tieu_doan"), ("Đại đội", "dai_doi")]),
-            "cap_tren_duyet": o_chon([("Chỉ nghỉ phép", "phep"), ("Mọi loại nghỉ", "tat_ca"), ("Không, đơn vị tự duyệt", "khong")]),
+            "nhac_ve_truoc": o_so(0, 14, " ngày"), "nhac_phep_tu_thang": o_chon([(f"Tháng {i}", i) for i in range(1, 13)]),
             "chuc_vu_ky": o_chu("Tiểu đoàn trưởng"), "nguoi_ky": o_chu("Họ tên người ký"),
             "ngay_duoi_15": o_so(0, 60, " ngày"), "ngay_tu_15": o_so(0, 60, " ngày"), "ngay_tu_25": o_so(0, 60, " ngày"),
             "dac_biet_toi_da": o_so(1, 30, " ngày"), "tranh_thu_toi_da": o_so(1, 10, " ngày"),
@@ -60,16 +59,19 @@ class ManHinhCaiDat(ManHinh):
         }
         o = self.o
         t = The("Đơn vị của tôi")
-        t.noi_dung.addLayout(hang(truong("Tên đơn vị", o["ten_don_vi"]), truong("Cấp đang dùng", o["cap"])))
+        t.noi_dung.addLayout(hang(truong("Tên đơn vị", o["ten_don_vi"])))
         t.noi_dung.addLayout(hang(truong("Đơn vị cấp trên", o["cap_tren"]), truong("Địa danh", o["dia_danh"])))
         t.noi_dung.addLayout(hang(truong("Chức vụ người ký", o["chuc_vu_ky"]), truong("Người ký", o["nguoi_ky"])))
         trai.addWidget(t)
-        t = The("Cách duyệt đơn")
-        t.noi_dung.addWidget(truong("Loại nghỉ nào phải chờ cấp trên phê duyệt?", o["cap_tren_duyet"],
-                                    "Theo Thông tư 56/2025/TT-BQP, cấp trung đoàn trở lên giải quyết nghỉ phép."))
-        t.noi_dung.addLayout(hang(truong("Nhắc khi vắng quá", o["vang_toi_da"], "Tính trên quân số từng đơn vị"),
-                                  truong("Mỗi lần tranh thủ", o["tranh_thu_toi_da"], "Dài hơn thì nhắc"),
-                                  truong("Một tháng", o["tranh_thu_moi_thang"], "Tranh thủ nhiều hơn thì nhắc")))
+        t = The("Nhắc việc")
+        t.noi_dung.addLayout(hang(truong("Sắp hết hạn nghỉ", o["nhac_ve_truoc"], "Nhắc trước ngày về"),
+                                  truong("Còn phép năm", o["nhac_phep_tu_thang"], "Từ tháng này đến hết năm"),
+                                  truong("Vắng quá", o["vang_toi_da"], "Quân số từng đơn vị")))
+        t.noi_dung.addLayout(hang(truong("Mỗi lần tranh thủ", o["tranh_thu_toi_da"], "Dài hơn thì nhắc khi nhập"),
+                                  truong("Tranh thủ một tháng", o["tranh_thu_moi_thang"], "Nhiều hơn thì nhắc khi nhập")))
+        self.bao_windows = QCheckBox("Hiện thông báo ở góc màn hình Windows")
+        self.bao_windows.setFont(phong(14))
+        t.noi_dung.addWidget(self.bao_windows)
         trai.addWidget(t)
         t = The("Số ngày phép một năm")
         t.noi_dung.addLayout(hang(truong("Dưới 15 năm", o["ngay_duoi_15"]), truong("Từ 15 năm", o["ngay_tu_15"]),
@@ -92,22 +94,6 @@ class ManHinhCaiDat(ManHinh):
         self.ds_dv = QVBoxLayout()
         self.ds_dv.setSpacing(6)
         t.noi_dung.addLayout(self.ds_dv)
-        phai.addWidget(t)
-        t = The("Mã PIN của chỉ huy")
-        self.chu_pin = nhan("", 13.5, mau=M.CHU_PHU, xuong_dong=True)
-        t.noi_dung.addWidget(self.chu_pin)
-        h = QHBoxLayout()
-        self.o_pin = o_chu("4 đến 8 chữ số")
-        self.o_pin.setEchoMode(QLineEdit.EchoMode.Password)
-        self.o_pin.setAccessibleName("Mã PIN mới")
-        h.addWidget(self.o_pin, 1)
-        b = nut("Đặt mã", "", "lock")
-        b.clicked.connect(lambda: self._dat_pin(self.o_pin.text()))
-        h.addWidget(b)
-        self.nut_bo_pin = nut("Bỏ mã", "nhe", "lock-open")
-        self.nut_bo_pin.clicked.connect(lambda: self._dat_pin(""))
-        h.addWidget(self.nut_bo_pin)
-        t.noi_dung.addLayout(h)
         phai.addWidget(t)
         t = The("Giữ an toàn dữ liệu")
         self.chu_luu = nhan("", 13.5, mau=M.CHU_PHU, xuong_dong=True)
@@ -137,6 +123,7 @@ class ManHinhCaiDat(ManHinh):
             else:
                 o.setCurrentIndex(max(0, o.findData(v)))
         self.bo_cuoi_tuan.setChecked(bool(cd.bo_cuoi_tuan))
+        self.bao_windows.setChecked(bool(cd.bao_windows))
         self._ve_phu()
 
     def _ve_phu(self) -> None:
@@ -145,12 +132,11 @@ class ManHinhCaiDat(ManHinh):
         for v in ds:
             h = QHBoxLayout()
             h.setSpacing(10)
-            h.addWidget(chip_hinh("building-2", "lam" if v["la_dai_doi"] else "ngoc", 36))
+            h.addWidget(chip_hinh("building-2", "lam", 36))
             c = QVBoxLayout()
             c.setSpacing(0)
             c.addWidget(nhan(v["ten"], 14, DAM))
-            c.addWidget(nhan(f"{v['quan_so']} đồng chí. " + ("Đơn qua đại đội trước" if v["la_dai_doi"] else "Đơn gửi thẳng chỉ huy đơn vị"),
-                             12.5, mau=M.CHU_PHU))
+            c.addWidget(nhan(f"{v['quan_so']} đồng chí", 12.5, mau=M.CHU_PHU))
             h.addLayout(c, 1)
             a = NutBieuTuong("pencil", "Sửa")
             a.clicked.connect(lambda _=False, x=v: self._sua_don_vi(x))
@@ -161,38 +147,25 @@ class ManHinhCaiDat(ManHinh):
             self.ds_dv.addLayout(h)
         if not ds:
             self.ds_dv.addWidget(nhan("Chưa có đơn vị nào. Bấm Thêm đơn vị, ví dụ: Tiểu đoàn bộ, Đại đội 1.", 13.5, mau=M.CHU_PHU, xuong_dong=True))
-        co = self.kho.co_pin()
-        self.chu_pin.setText("Đang bật. Duyệt đơn và đổi cài đặt phải nhập mã PIN." if co else
-                             "Chưa đặt. Ai dùng máy này cũng duyệt được đơn. Nên đặt mã nếu nhiều người dùng chung máy.")
-        self.nut_bo_pin.setVisible(co)
-        self.o_pin.clear()
         luc = self.kho.lay_thong_tin("sao_luu_luc")
         self.chu_luu.setText((f"Sao lưu gần nhất lúc {viet_luc(luc)}." if luc else "Chưa sao lưu lần nào.")
                              + " Nên sao lưu mỗi tuần và cất file ở USB của đơn vị.")
 
     def luu(self) -> None:
-        if not qua_pin(self, self.kho):
-            return
         gt = {}
         for k, o in self.o.items():
             gt[k] = o.value() if isinstance(o, QSpinBox) else o.text().strip() if isinstance(o, QLineEdit) else o.currentData()
         if not gt["ten_don_vi"]:
             bao_loi(self, "Chưa lưu được", "Hãy ghi tên đơn vị.")
             return
-        self.kho.dat_thong_tin(**gt, bo_cuoi_tuan=int(self.bo_cuoi_tuan.isChecked()))
+        self.kho.dat_thong_tin(**gt, bo_cuoi_tuan=int(self.bo_cuoi_tuan.isChecked()), bao_windows=int(self.bao_windows.isChecked()))
         self.da_doi.emit()
         thong_bao(self, "thanh_cong", "Đã lưu cài đặt")
 
     def _sua_don_vi(self, v: dict | None) -> None:
-        if not qua_pin(self, self.kho):
-            return
         hop = HopThoai(self, "Sửa đơn vị" if v else "Thêm đơn vị", "building-2", rong=440)
         ten, kh = o_chu("Đại đội 1", v["ten"] if v else ""), o_chu("c1", v["ky_hieu"] if v else "")
-        la = QCheckBox("Đơn nghỉ phải qua chỉ huy đại đội trước")
-        la.setFont(phong(14))
-        la.setChecked(bool(v["la_dai_doi"]) if v else True)
         hop.than.addLayout(hang(truong("Tên đơn vị", ten), truong("Viết tắt", kh)))
-        hop.than.addWidget(la)
         loi = nhan("", 13, mau=M.DO)
         hop.than.addWidget(loi)
         hop.them_nut(nut("Thôi", "nhe")).clicked.connect(hop.reject)
@@ -201,7 +174,7 @@ class ManHinhCaiDat(ManHinh):
 
         def luu():
             try:
-                self.kho.luu_don_vi(ten.text(), kh.text(), la.isChecked(), v and v["id"])
+                self.kho.luu_don_vi(ten.text(), kh.text(), v and v["id"])
                 hop.accept()
             except ValueError as e:
                 loi.setText(str(e))
@@ -212,7 +185,7 @@ class ManHinhCaiDat(ManHinh):
             self.da_doi.emit()
 
     def _xoa_don_vi(self, v: dict) -> None:
-        if not qua_pin(self, self.kho) or not hoi_xac_nhan(self, f"Xoá {v['ten']}?", "Chỉ xoá được đơn vị không còn quân nhân.", "Xoá", True):
+        if not hoi_xac_nhan(self, f"Xoá {v['ten']}?", "Chỉ xoá được đơn vị không còn quân nhân.", "Xoá", True):
             return
         try:
             self.kho.xoa_don_vi(v["id"])
@@ -220,21 +193,6 @@ class ManHinhCaiDat(ManHinh):
             bao_loi(self, "Chưa xoá được", str(loi))
         self._ve_phu()
         self.da_doi.emit()
-
-    def _dat_pin(self, pin: str) -> None:
-        if not pin and not self.kho.co_pin():
-            self.o_pin.setFocus()
-            return
-        if not qua_pin(self, self.kho):
-            return
-        try:
-            self.kho.dat_pin(pin)
-        except ValueError as loi:
-            bao_loi(self, "Chưa đặt được mã", str(loi))
-            return
-        quen_pin()
-        self._ve_phu()
-        thong_bao(self, "thanh_cong", "Đã đặt mã PIN" if pin else "Đã bỏ mã PIN", "Hãy ghi lại và cất nơi an toàn." if pin else "")
 
     def _sao_luu(self) -> None:
         ten, _ = QFileDialog.getSaveFileName(self, "Sao lưu", str(thu_muc_con("sao-luu") / sao_luu.ten_goi_y()), "Bản sao lưu (*.db)")
@@ -247,8 +205,6 @@ class ManHinhCaiDat(ManHinh):
             self._ve_phu()
 
     def _khoi_phuc(self) -> None:
-        if not qua_pin(self, self.kho):
-            return
         ten, _ = QFileDialog.getOpenFileName(self, "Chọn bản sao lưu", str(thu_muc_con("sao-luu")), "Bản sao lưu (*.db)")
         if not ten or not hoi_xac_nhan(self, "Thay dữ liệu đang dùng?", f"Dữ liệu hiện tại được thay bằng bản sao lưu đã chọn. Bản hiện tại "
                                        f"được cất lại lúc {datetime.now():%H:%M} trong thư mục sao-luu.", "Khôi phục", True):
@@ -258,7 +214,6 @@ class ManHinhCaiDat(ManHinh):
         except (ValueError, OSError) as loi:
             bao_loi(self, "Chưa khôi phục được", str(loi))
             return
-        quen_pin()
         self.lam_moi()
         self.da_khoi_phuc.emit()
         thong_bao(self, "thanh_cong", "Đã khôi phục", f"Dữ liệu cũ cất ở {cu.name}.")

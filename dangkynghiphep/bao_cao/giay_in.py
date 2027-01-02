@@ -1,4 +1,4 @@
-"""Giấy nghỉ (khổ A5 ngang) và thẻ QR cá nhân (A4, 10 thẻ một trang). Một hàm vẽ dùng chung cho xem trước, PDF và in."""
+"""Giấy nghỉ (khổ A5 ngang). Một hàm vẽ dùng chung cho xem trước, PDF và in."""
 
 from __future__ import annotations
 
@@ -9,15 +9,13 @@ from typing import Callable
 from PySide6.QtCore import QMarginsF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from dangkynghiphep.bao_cao import ma_qr
-from dangkynghiphep.giao_dien.chu_de import MAU_LOAI, PHONG_GIAY, M, phong
-from dangkynghiphep.nghiep_vu.phep import CaiDat, can_cap_tren
+from dangkynghiphep.giao_dien.chu_de import PHONG_GIAY
+from dangkynghiphep.nghiep_vu.phep import CaiDat
 from dangkynghiphep.nghiep_vu.thoi_gian import viet
 
 GIUA = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
 TRAI = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
 GIAY_RONG, GIAY_CAO = 210.0, 148.0          # mm
-THE_RONG, THE_CAO = 86.0, 54.0
 
 
 def _chu(p: QPainter, x: float, y: float, rong: float, chu: str, co: float = 4.6, dam=False, nghieng=False, can=TRAI,
@@ -66,42 +64,11 @@ def ve_giay_nghi(p: QPainter, don: dict, cd: CaiDat, ngay_ky: date) -> None:
         y += _chu(p, 20, y, 174, chu, 4.9) + 1.7
     y += _chu(p, 20, y, 174, "Đồng chí có trách nhiệm chấp hành nghiêm kỷ luật quân đội, pháp luật Nhà nước, đăng ký với địa "
                              "phương nơi nghỉ và trở về đơn vị đúng thời gian.", 4.4, nghieng=True)
-    ma_qr.ve(p, QRectF(20, 103, 32, 32), don["ma"])
-    _chu(p, 16, 135.5, 40, don["ma"], 4, True, can=GIUA)
-    _chu(p, 58, 108, 52, "Trực ban quét mã này\nkhi đồng chí rời đơn vị\nvà khi trở về.", 4, nghieng=True)
-    cap_tren = can_cap_tren(don["loai"], cd)
+    cap_tren = don["loai"] != "tranh_thu"       # nghỉ phép do cấp trung đoàn trở lên giải quyết (Thông tư 56/2025/TT-BQP)
     _chu(p, 115, 103, 82, "THỦ TRƯỞNG ĐƠN VỊ" if cap_tren else cd.chuc_vu_ky.upper(), 4.8, True, can=GIUA)
     _chu(p, 115, 109, 82, "(Ký, ghi rõ họ tên, đóng dấu)", 4, nghieng=True, can=GIUA)
     if not cap_tren:
         _chu(p, 115, 133, 82, cd.nguoi_ky, 4.8, True, can=GIUA)
-
-
-def ve_the(p: QPainter, qn: dict, cd: CaiDat) -> None:
-    """Một thẻ 86 × 54 mm (cỡ thẻ ngân hàng)."""
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(QPen(QColor(M.VIEN_DAM), 0.2))
-    p.setBrush(QColor("#FFFFFF"))
-    p.drawRoundedRect(QRectF(0, 0, THE_RONG, THE_CAO), 3, 3)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(MAU_LOAI["phep"]))
-    p.drawRoundedRect(QRectF(0, 0, THE_RONG, 12), 3, 3)
-    p.drawRect(QRectF(0, 6, THE_RONG, 6))
-
-    def chu(x, y, rong, cao, noi_dung, co, dam, mau, can=TRAI):
-        p.save()
-        p.scale(0.1, 0.1)
-        p.setFont(phong(co * 10, dam))
-        p.setPen(QColor(mau))
-        p.drawText(QRectF(x * 10, y * 10, rong * 10, cao * 10), int(can) | int(Qt.TextFlag.TextWordWrap), noi_dung)
-        p.restore()
-    dam, vua = QFont.Weight.Bold, QFont.Weight.Medium
-    chu(5, 3.4, 76, 7, f"THẺ ĐĂNG KÝ NGHỈ  ·  {cd.ten_don_vi.upper()}", 3.3, dam, "#FFFFFF")
-    ma_qr.ve(p, QRectF(3, 14.5, 32, 32), qn["ma"])
-    chu(3, 46.5, 32, 6, qn["ma"], 3.6, dam, M.CHU, GIUA)
-    chu(38, 17, 45, 15, qn["ho_ten"], 4.7, dam, M.CHU)
-    chu(38, 31, 45, 5, qn["cap_bac"], 3.3, vua, M.CHU_PHU)
-    chu(38, 36, 45, 9, qn["chuc_vu"], 3.3, vua, M.CHU_PHU)
-    chu(38, 46, 45, 5, qn["don_vi"], 3.3, dam, M.LAM_DAM)
 
 
 def _trang(thiet_bi, p: QPainter, rong_mm: float) -> None:
@@ -146,21 +113,3 @@ def in_giay_nghi(thiet_bi, don: dict, cd: CaiDat, ngay_ky: date | None = None) -
         _trang(thiet_bi, p, GIAY_RONG)
         ve_giay_nghi(p, don, cd, ngay_ky or date.today())
     _ve_len(thiet_bi, ve)
-
-
-def xuat_the(duong_dan: Path | str, cac_quan_nhan: list[dict], cd: CaiDat) -> Path:
-    """Thẻ xếp 2 cột 5 hàng trên giấy A4, cắt theo viền."""
-    w = _pdf(duong_dan, "Thẻ QR đăng ký nghỉ")
-    dat_trang(w, QPageSize.PageSizeId.A4, False)
-
-    def ve(p):
-        _trang(w, p, 210)
-        for i, q in enumerate(cac_quan_nhan):
-            if i and i % 10 == 0:
-                w.newPage()
-            p.save()
-            p.translate(16 + (i % 2) * (THE_RONG + 6), 10 + (i % 10 // 2) * (THE_CAO + 2))
-            ve_the(p, q, cd)
-            p.restore()
-    _ve_len(w, ve)
-    return Path(duong_dan)

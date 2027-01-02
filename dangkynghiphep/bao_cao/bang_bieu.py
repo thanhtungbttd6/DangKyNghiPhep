@@ -59,7 +59,7 @@ def xuat_excel(duong_dan: Path | str, s: dict, cac_don: list[dict], cd: CaiDat) 
     trang(so.active, "Theo dõi nghỉ phép, tranh thủ", COT_NGUOI, _hang_nguoi(s))
     trang(so.create_sheet("Sổ nghỉ"), "Sổ ghi các lượt nghỉ", COT_DON, [
         [d["ma"], d["ho_ten"], d["don_vi"], danh_muc.LOAI_NGHI[d["loai"]], viet(d["tu_ngay"]), viet(d["den_ngay"]),
-         so_ngay_thuc(d, cd), d["noi_nghi"], d["ly_do"], danh_muc.ten_trang_thai(d["trang_thai"], cd.cap)]
+         so_ngay_thuc(d, cd), d["noi_nghi"], d["ly_do"], danh_muc.TRANG_THAI[d["trang_thai"]][0]]
         for d in cac_don])
     try:
         so.save(duong_dan)
@@ -122,7 +122,7 @@ def xuat_word(duong_dan: Path | str, s: dict, pham_vi: str, cd: CaiDat, hom_nay:
     doan(doc, f"Từ {viet(s['tu'])} đến {viet(s['den'])}", nghieng=True, sau=10)
     doan(doc, f"1. Đánh giá chung ({pham_vi})", dam=True, can=CAN.LEFT, sau=3)
     doan(doc, nhan_dinh(s), can=CAN.JUSTIFY, sau=3)
-    doan(doc, f"Ngày phép năm {s['nam']}: đã nghỉ {s['da_dung']} trên {s['tieu_chuan']} ngày theo tiêu chuẩn. Số lượt trở về "
+    doan(doc, f"Ngày phép năm {s['nam']}: đã dùng {s['da_dung']} trên {s['tieu_chuan']} ngày theo tiêu chuẩn, tính cả đợt sắp nghỉ. Số lượt trở về "
               f"muộn so với giấy nghỉ: {s['ve_muon']}.", can=CAN.JUSTIFY, sau=8)
     doan(doc, "2. Theo đơn vị", dam=True, can=CAN.LEFT, sau=3)
     bang([("Đơn vị", 5), ("Quân số", 2), ("Lượt phép", 2.2), ("Lượt tranh thủ", 2.6), ("Ngày phép đã nghỉ", 2.4),

@@ -1,20 +1,22 @@
-"""Màn Tổng quan: nhìn một lần biết ai đang nghỉ, ai sắp đi, ai quá hạn, đơn nào đang chờ."""
+"""Màn Tổng quan: nhìn một lần biết ai đang nghỉ, ai hết hạn, việc gì cần chú ý."""
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from dangkynghiphep.giao_dien.chu_de import TONG, M
 from dangkynghiphep.giao_dien.do_hoa import CHU_GIAI_LOAI, BangHieu, ChuGiai, LichNghi, VongQuanSo
-from dangkynghiphep.giao_dien.don_nghi import ChiTietDon, DongDon
+from dangkynghiphep.giao_dien.don_nghi import ChiTietDon, ghi_ve
+from dangkynghiphep.giao_dien.man_hinh.canh_bao import DongCanhBao, mo_canh_bao
 from dangkynghiphep.giao_dien.man_hinh.co_so import ManHinh, chip_hinh, don_sach, nhan
 from dangkynghiphep.giao_dien.thanh_phan import The, nut
 from dangkynghiphep.nghiep_vu import danh_muc
-from dangkynghiphep.nghiep_vu.thoi_gian import cach_hom_nay, viet, viet_thu
+from dangkynghiphep.nghiep_vu.canh_bao import so_gap
+from dangkynghiphep.nghiep_vu.thoi_gian import viet_thu
 
 DAM = QFont.Weight.DemiBold
 
@@ -27,7 +29,7 @@ class ManHinhTongQuan(ManHinh):
         h = QHBoxLayout(self.bang_hieu)
         h.setContentsMargins(30, 0, 30, 24)
         h.setSpacing(10)
-        for chu, kieu, ten, den in (("Đăng ký nghỉ", "", "calendar-plus", "dang_ky"), ("Quét mã QR", "", "scan-qr-code", "quet_ma")):
+        for chu, kieu, ten, den in (("Nhập đợt nghỉ", "", "calendar-plus", "dang_ky"), ("Xem cảnh báo", "", "bell", "canh_bao")):
             b = nut(chu, kieu, ten)
             b.setMinimumHeight(42)
             b.clicked.connect(lambda _=False, m=den: self.di_toi.emit(m, None))
@@ -38,7 +40,7 @@ class ManHinhTongQuan(ManHinh):
         hang1 = QHBoxLayout()
         hang1.setSpacing(16)
         t = The("Quân số hôm nay")
-        t.setFixedWidth(430)
+        t.setFixedWidth(410)
         h = QHBoxLayout()
         h.setSpacing(22)
         self.vong = VongQuanSo()
@@ -64,7 +66,7 @@ class ManHinhTongQuan(ManHinh):
         t.noi_dung.addStretch(1)
         t.noi_dung.addLayout(h)
         hang1.addWidget(t)
-        self.the_viec = The("Việc cần làm")
+        self.the_viec = The("Cần chú ý")
         self.the_viec.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.viec = QVBoxLayout()
         self.viec.setSpacing(2)
@@ -76,7 +78,7 @@ class ManHinhTongQuan(ManHinh):
         t = The()
         h = QHBoxLayout()
         h.addWidget(nhan("Lịch nghỉ hai tuần", 15, DAM), 1)
-        h.addWidget(ChuGiai([*CHU_GIAI_LOAI, ("Chờ duyệt", M.CHU_MO, True)]))
+        h.addWidget(ChuGiai(CHU_GIAI_LOAI))
         t.noi_dung.addLayout(h)
         self.lich = LichNghi("Hai tuần này chưa có đồng chí nào nghỉ.")
         self.lich.bam.connect(self.mo_don)
@@ -89,11 +91,11 @@ class ManHinhTongQuan(ManHinh):
         hom_nay = bay_gio.date()
         tq = self.kho.tong_quan(bay_gio)
         buoi = "sáng" if bay_gio.hour < 11 else "trưa" if bay_gio.hour < 14 else "chiều" if bay_gio.hour < 18 else "tối"
-        vang, cho = len(tq["vang"]), len(tq["cho_duyet"])
+        vang, gap = len(tq["vang"]), so_gap(tq["canh_bao"])
         self.bang_hieu.dat(
             f"Chào buổi {buoi}, {viet_thu(hom_nay)}", self.kho.cai_dat.ten_don_vi,
             "Hãy bắt đầu ở màn Quân nhân." if not tq["quan_so"] else
-            f"{vang} đồng chí đang nghỉ, {cho} đơn chờ duyệt." if vang or cho else "Toàn đơn vị có mặt, không có đơn chờ duyệt.")
+            f"{vang} đồng chí đang nghỉ" + (f", {gap} đồng chí đã hoặc sắp hết hạn." if gap else ".") if vang else "Toàn đơn vị có mặt.")
         self.vong.dat(tq["co_mat"], tq["quan_so"])
         tt = sum(d["loai"] == "tranh_thu" for d in tq["vang"])
         self.so_vang["tranh_thu"].setText(str(tt))
@@ -105,43 +107,34 @@ class ManHinhTongQuan(ManHinh):
             h.addWidget(nhan(f"vắng {v['vang']}" if v["vang"] else "đủ", 13.5, DAM, M.HO_PHACH if v["vang"] else M.XANH))
             self.don_vi.addLayout(h)
         self.don_vi.addStretch(1)
-        self._viec(tq, hom_nay)
+        self._viec(tq["canh_bao"])
         self.lich.dat(self.kho.cac_don(danh_muc.CON_HIEU_LUC, tu=hom_nay - timedelta(3), den=hom_nay + timedelta(10)),
                       hom_nay - timedelta(3), 14, hom_nay)
 
-    def _viec(self, tq: dict, hom_nay: date) -> None:
+    def _viec(self, ds: list) -> None:
         don_sach(self.viec)
-        dong: list[QWidget] = []
-        for d in tq["qua_han"]:
-            dong.append(DongDon(d, self.kho, f"{d['don_vi']}. Hẹn về {d['gio_ve']} {viet(d['den_ngay'], False)}"))
-        if tq["cho_duyet"]:
-            b = nut("Mở xét duyệt", "", "clipboard-check")
-            b.clicked.connect(lambda: self.di_toi.emit("xet_duyet", None))
-            w = QWidget()
-            h = QHBoxLayout(w)
-            h.setContentsMargins(8, 8, 8, 8)
-            h.setSpacing(12)
-            h.addWidget(chip_hinh("hourglass", "ho_phach"))
-            h.addWidget(nhan(f"{len(tq['cho_duyet'])} đơn đang chờ duyệt", 14, DAM), 1)
-            h.addWidget(b)
-            dong.append(w)
-        for d in tq["sap_ve"]:
-            dong.append(DongDon(d, self.kho, f"{d['don_vi']}. Về {cach_hom_nay(d['den_ngay'], hom_nay)}, {d['gio_ve']}"))
-        for d in tq["sap_di"]:
-            dong.append(DongDon(d, self.kho, f"{d['don_vi']}. Đi {cach_hom_nay(d['tu_ngay'], hom_nay)}, {d['gio_di']}"))
-        for w in dong[:5]:
-            if isinstance(w, DongDon):
-                w.bam.connect(self.mo_don)
+        for c in ds[:5]:
+            w = DongCanhBao(c, True)
+            w.mo.connect(lambda x: mo_canh_bao(self, x))
+            w.ve.connect(self._ve)
             self.viec.addWidget(w)
-        if len(dong) > 5:
-            self.viec.addWidget(nhan(f"Còn {len(dong) - 5} việc nữa trong Sổ theo dõi.", 13, mau=M.CHU_PHU))
-        if not dong:
+        if len(ds) > 5:
+            b = nut(f"Xem thêm {len(ds) - 5} việc", "nhe", "bell")
+            b.clicked.connect(lambda: self.di_toi.emit("canh_bao", None))
+            self.viec.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+        if not ds:
             self.viec.addSpacing(30)
             self.viec.addWidget(chip_hinh("circle-check", "xanh", 52), 0, Qt.AlignmentFlag.AlignHCenter)
-            self.viec.addWidget(nhan("Không có việc nào cần xử lý.", 14, mau=M.CHU_PHU), 0, Qt.AlignmentFlag.AlignHCenter)
+            self.viec.addWidget(nhan("Không có gì cần chú ý.", 14, mau=M.CHU_PHU), 0, Qt.AlignmentFlag.AlignHCenter)
+
+    def _ve(self, c) -> None:
+        if ghi_ve(self, self.kho, c.don):
+            self.lam_moi()
+            self.da_doi.emit()
 
     def mo_don(self, don_id: int) -> None:
         hop = ChiTietDon(self, self.kho, don_id)
         hop.da_doi.connect(self.da_doi)
+        hop.sua.connect(lambda i: self.di_toi.emit("sua", i))
         hop.exec()
         self.lam_moi()

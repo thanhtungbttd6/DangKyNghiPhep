@@ -1,22 +1,24 @@
-"""Thành phần hiển thị đơn nghỉ dùng ở nhiều màn: dòng đơn, danh sách nhận xét, hộp thoại chi tiết, duyệt, in giấy."""
+"""Thành phần hiển thị đợt nghỉ dùng ở nhiều màn: dòng đơn, danh sách nhận xét, hộp thoại chi tiết, ghi về, in giấy."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QUrl, Signal
+from PySide6.QtCore import QRectF, Qt, QTime, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont, QPageSize, QPainter
-from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QTimeEdit, QVBoxLayout, QWidget
 
 from dangkynghiphep.bao_cao import giay_in
 from dangkynghiphep.cau_hinh import thu_muc_con
 from dangkynghiphep.du_lieu.kho import Kho
-from dangkynghiphep.giao_dien.chu_de import M
+from dangkynghiphep.giao_dien.chu_de import M, phong
 from dangkynghiphep.giao_dien.do_hoa import ThanhBuoc
 from dangkynghiphep.giao_dien.hieu_ung import thong_bao
 from dangkynghiphep.giao_dien.hop_thoai import HopThoai, bao_loi, hoi_xac_nhan
-from dangkynghiphep.giao_dien.man_hinh.co_so import chip_hinh, chu_cai, don_sach, hang, nhan, o_chu, qua_pin, truong
+from dangkynghiphep.giao_dien.man_hinh.co_so import (
+    chip_hinh, chu_cai, dat_ngay, doc_ngay, don_sach, hang, nhan, o_ngay, truong,
+)
 from dangkynghiphep.giao_dien.thanh_phan import Chip, nut
 from dangkynghiphep.nghiep_vu import danh_muc, phep
 from dangkynghiphep.nghiep_vu.kiem_tra import CHAN, NHAC, NhanXet
@@ -26,10 +28,10 @@ DAM = QFont.Weight.DemiBold
 TONG_LOAI = {"phep": "lam", "dac_biet": "lam", "tranh_thu": "ngoc"}
 
 
-def chip_trang_thai(d: dict, kho: Kho) -> Chip:
+def chip_trang_thai(d: dict) -> Chip:
     if phep.qua_han(d, datetime.now()):
         return Chip("Quá hạn chưa về", "do")
-    return Chip(danh_muc.ten_trang_thai(d["trang_thai"], kho.cai_dat.cap), danh_muc.TRANG_THAI[d["trang_thai"]][1])
+    return Chip(*danh_muc.TRANG_THAI[d["trang_thai"]][:2])
 
 
 def danh_sach_nhan_xet(bo_cuc: QVBoxLayout, ds: list[NhanXet]) -> None:
@@ -52,7 +54,7 @@ class DongDon(QFrame):
 
     bam = Signal(int)
 
-    def __init__(self, d: dict, kho: Kho, phu: str = "", nut_phai: QWidget | None = None, co_chip: bool = True, chinh: str = ""):
+    def __init__(self, d: dict, phu: str = "", nut_phai: QWidget | None = None, co_chip: bool = True, chinh: str = ""):
         super().__init__()
         self.d = d
         self.setObjectName("dongDon")
@@ -72,7 +74,7 @@ class DongDon(QFrame):
             cot.itemAt(i).widget().setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         h.addLayout(cot, 1)
         if co_chip:
-            h.addWidget(chip_trang_thai(d, kho))
+            h.addWidget(chip_trang_thai(d))
         if nut_phai:
             h.addWidget(nut_phai)
 
@@ -81,103 +83,58 @@ class DongDon(QFrame):
             self.bam.emit(self.d["id"])
 
 
-def cac_buoc_don(d: dict, kho: Kho) -> list[tuple[str, str]]:
-    """Dữ liệu cho ``ThanhBuoc``: Đăng ký → các cấp duyệt → Nghỉ → Đã về."""
-    cd = kho.cai_dat
-    duyet = [b for b in phep.cac_buoc(d["loai"], bool(d["la_dai_doi"]), cd) if b != "da_duyet"]
-    ten = {"cho_don_vi": "Đại đội", "cho_chi_huy": "Đại đội" if cd.cap == "dai_doi" else "Tiểu đoàn", "cho_cap_tren": "Cấp trên"}
-    thu_tu = [*danh_muc.CHO_DUYET, "da_duyet", "dang_nghi", "da_ve"]
+def cac_buoc_don(d: dict) -> list[tuple[str, str]]:
+    """Dữ liệu cho ``ThanhBuoc``: Đã nhập → Đang nghỉ → Đã về."""
     tt = d["trang_thai"]
-    dung = tt not in thu_tu
-    if dung:        # không duyệt / huỷ: dừng ở bước đang chờ lúc đó
-        tt = next((v["tu_trang_thai"] for v in reversed(kho.dien_bien(d["id"])) if v["hanh_dong"] in ("khong_duyet", "huy")), duyet[0])
-    vi_tri = thu_tu.index(tt)
-    kq = [("Đăng ký", "xong")]
-    for b in duyet:
-        i = thu_tu.index(b)
-        kq.append((ten[b], "xong" if i < vi_tri else ("loi" if dung else "dang") if i == vi_tri else "chua"))
-    if dung:
-        return kq
-    return kq + [("Rời đơn vị", "xong" if vi_tri >= 4 else "dang" if vi_tri == 3 else "chua"),
-                 ("Đã về", "xong" if vi_tri == 5 else "dang" if vi_tri == 4 else "chua")]
+    if tt in ("khong_duyet", "da_huy"):
+        return [("Đã nhập", "xong"), (danh_muc.TRANG_THAI[tt][0], "loi")]
+    if tt in danh_muc.CHO_DUYET:
+        return [("Đã nhập", "xong"), ("Chưa duyệt", "dang"), ("Đang nghỉ", "chua"), ("Đã về", "chua")]
+    return [("Đã nhập", "xong"), ("Đang nghỉ", {"da_duyet": "chua"}.get(tt, "xong")),
+            ("Đã về", {"da_duyet": "chua", "dang_nghi": "dang"}.get(tt, "xong"))]
 
 
-# ---------- việc làm với đơn ----------
-def dong_y(cha: QWidget, kho: Kho, d: dict) -> bool:
-    if not qua_pin(cha, kho):
-        return False
+# ---------- việc làm với đợt nghỉ ----------
+def ghi_ve(cha: QWidget, kho: Kho, d: dict) -> bool:
+    """Ghi đã về. Còn trong hạn thì ghi ngay giờ hiện tại; quá hạn thì hỏi giờ về, vì có thể đã về mà chưa kịp ghi."""
+    luc, hen = None, datetime.fromisoformat(f"{d['den_ngay']}T{d['gio_ve']}")
+    if phep.qua_han(d, datetime.now()):
+        luc = _hoi_luc_ve(cha, d, hen)
+        if luc is None:
+            return False
     try:
-        sau = kho.dong_y(d["id"], nguoi_duyet(d, kho))
-    except ValueError as loi:
-        bao_loi(cha, "Chưa duyệt được", str(loi))
-        return False
-    if sau == "da_duyet":
-        thong_bao(cha, "thanh_cong", f"Đã duyệt cho {d['ho_ten']}", "Có thể in giấy nghỉ ngay.")
-    else:
-        thong_bao(cha, "thanh_cong", "Đã đồng ý", f"Đơn của {d['ho_ten']} chuyển sang: "
-                                                  f"{danh_muc.ten_trang_thai(sau, kho.cai_dat.cap).lower()}.")
-    return True
-
-
-def nguoi_duyet(d: dict, kho: Kho) -> str:
-    return {"cho_don_vi": f"Chỉ huy {d['don_vi']}", "cho_chi_huy": f"Chỉ huy {kho.cai_dat.ten_don_vi}",
-            "cho_cap_tren": kho.cai_dat.cap_tren or "Cấp trên"}.get(d["trang_thai"], "")
-
-
-def khong_duyet(cha: QWidget, kho: Kho, d: dict) -> bool:
-    if not qua_pin(cha, kho):
-        return False
-    hop = HopThoai(cha, "Không duyệt đơn này", "circle-x", "do", rong=540)
-    hop.than.addWidget(nhan(f"{d['ho_ten']}, {danh_muc.LOAI_NGHI[d['loai']].lower()} {khoang(d['tu_ngay'], d['den_ngay'])}.",
-                            mau=M.CHU_PHU, xuong_dong=True))
-    o = o_chu("Ví dụ: Đơn vị đang diễn tập")
-    hop.than.addWidget(truong("Lý do", o))
-    hop.than.addLayout(_goi_y(o, ["Trùng nhiệm vụ", "Quá đông người vắng", "Lùi sang đợt sau"]))
-    hop.them_nut(nut("Thôi", "nhe")).clicked.connect(hop.reject)
-    b = hop.them_nut(nut("Không duyệt", "nguy_hiem"))
-
-    def gui():
-        try:
-            kho.khong_duyet(d["id"], o.text(), nguoi_duyet(d, kho))
-            hop.accept()
-        except ValueError as loi:
-            o.setPlaceholderText(str(loi))
-            o.setProperty("loi", "true")
-            o.style().polish(o)
-            o.setFocus()
-    b.clicked.connect(gui)
-    b.setDefault(True)
-    o.setFocus()
-    return bool(hop.exec())
-
-
-def _goi_y(o, ds: list[str]) -> QHBoxLayout:
-    h = QHBoxLayout()
-    h.setSpacing(6)
-    for chu in ds:
-        b = nut(chu, "the_loc")
-        b.setAutoDefault(False)
-        b.clicked.connect(lambda _=False, c=chu: o.setText(c))
-        h.addWidget(b)
-    h.addStretch(1)
-    return h
-
-
-def ghi_di_ve(cha: QWidget, kho: Kho, d: dict) -> bool:
-    """Đã duyệt → rời đơn vị; đang nghỉ → đã về."""
-    try:
-        if d["trang_thai"] == "da_duyet":
-            kho.ghi_di(d["id"])
-            thong_bao(cha, "thanh_cong", f"{d['ho_ten']} đã rời đơn vị", f"Hẹn về {d['gio_ve']} {viet_thu(d['den_ngay'])}.")
-        else:
-            muon = phep.qua_han(d, datetime.now())
-            kho.ghi_ve(d["id"])
-            thong_bao(cha, "canh_bao" if muon else "thanh_cong", f"{d['ho_ten']} đã về đơn vị",
-                      f"Về muộn so với giấy nghỉ ({d['gio_ve']} {viet_thu(d['den_ngay'])})." if muon else "Về đúng thời gian.")
-        return True
+        kho.ghi_ve(d["id"], luc)
     except ValueError as loi:
         bao_loi(cha, "Chưa ghi được", str(loi))
         return False
+    muon = bool(luc and luc > hen)
+    thong_bao(cha, "canh_bao" if muon else "thanh_cong", f"{d['ho_ten']} đã về đơn vị", "Ghi là về muộn." if muon else "Về đúng hạn.")
+    return True
+
+
+def _hoi_luc_ve(cha: QWidget, d: dict, hen: datetime) -> datetime | None:
+    hop = HopThoai(cha, "Đồng chí về lúc nào?", "log-in", rong=460)
+    hop.than.addWidget(nhan(f"{d['ho_ten']} hẹn về {d['gio_ve']}, {viet_thu(d['den_ngay'])}. Nếu về muộn, hãy sửa lại ngày giờ.",
+                            mau=M.CHU_PHU, xuong_dong=True))
+    o_n, o_g = o_ngay(hen.date()), QTimeEdit(QTime(hen.hour, hen.minute))
+    o_g.setDisplayFormat("HH:mm")
+    o_g.setFont(phong(14, DAM))
+    hop.than.addLayout(hang(truong("Ngày về", o_n), truong("Giờ về", o_g)))
+    b = nut("Vừa về bây giờ", "the_loc")
+    b.setStyleSheet(f"border: 1px solid {M.VIEN_DAM};")
+    b.setAutoDefault(False)
+
+    def bay_gio():
+        n = datetime.now()
+        dat_ngay(o_n, n.date())
+        o_g.setTime(QTime(n.hour, n.minute))
+    b.clicked.connect(bay_gio)
+    hop.than.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+    hop.them_nut(nut("Thôi", "nhe")).clicked.connect(hop.reject)
+    b = hop.them_nut(nut("Ghi đã về", "chinh", "check"))
+    b.clicked.connect(hop.accept)
+    b.setDefault(True)
+    return datetime.combine(doc_ngay(o_n), o_g.time().toPython()) if hop.exec() else None
 
 
 class _XemGiay(QWidget):
@@ -211,7 +168,6 @@ def hoi_noi_luu(cha: QWidget, tieu_de: str, ten: str, loai: str) -> Path | None:
 def in_giay(cha: QWidget, kho: Kho, d: dict) -> None:
     hop = HopThoai(cha, "Giấy nghỉ", "printer", rong=790)
     hop.than.addWidget(_XemGiay(d, kho), 0, Qt.AlignmentFlag.AlignHCenter)
-    hop.than.addWidget(nhan("Trực ban quét mã QR trên giấy khi đồng chí đi và về, phần mềm tự ghi giờ.", 13, mau=M.CHU_PHU))
     hop.them_nut(nut("Đóng", "nhe")).clicked.connect(hop.reject)
     luu = hop.them_nut(nut("Lưu PDF", ten_bieu_tuong="file-down"))
     b_in = hop.them_nut(nut("In giấy", "chinh", "printer"))
@@ -245,6 +201,7 @@ class ChiTietDon(HopThoai):
     """Mọi thông tin và mọi việc có thể làm với một đơn. ``da_doi``: đơn vừa thay đổi."""
 
     da_doi = Signal()
+    sua = Signal(int)           # mở đợt này ở màn nhập để sửa
 
     def __init__(self, cha: QWidget, kho: Kho, don_id: int):
         d = kho.don(don_id)
@@ -278,10 +235,10 @@ class ChiTietDon(HopThoai):
         c.addWidget(nhan(d["ho_ten"], 18, QFont.Weight.Bold))
         c.addWidget(nhan(f"{d['cap_bac']}, {d['chuc_vu']}, {d['don_vi']}", 13.5, mau=M.CHU_PHU))
         h.addLayout(c, 1)
-        h.addWidget(chip_trang_thai(d, kho))
+        h.addWidget(chip_trang_thai(d))
         self.cot.addLayout(h)
         buoc = ThanhBuoc()
-        buoc.dat(cac_buoc_don(d, kho))
+        buoc.dat(cac_buoc_don(d))
         self.cot.addWidget(buoc)
 
         so = f"{d['so_ngay']} ngày" + (f", thêm {d['ngay_duong']} ngày đi đường" if d["ngay_duong"] else "")
@@ -292,6 +249,8 @@ class ChiTietDon(HopThoai):
         self.cot.addLayout(hang(o("Đi", f"{d['gio_di']}, {viet_thu(d['tu_ngay'])}"), o("Về", f"{d['gio_ve']}, {viet_thu(d['den_ngay'])}")))
         self.cot.addLayout(hang(o("Số ngày", so), o("Nơi nghỉ", d["noi_nghi"])))
         self.cot.addLayout(hang(o("Lý do", d["ly_do"]), o("Liên hệ", ", ".join(filter(None, (d["so_dien_thoai"], d["phuong_tien"]))))))
+        if d["ve_luc"]:
+            self.cot.addWidget(o("Đã về lúc", viet_luc(d["ve_luc"])))
         if d["trang_thai"] in danh_muc.CHO_DUYET:
             nx = QVBoxLayout()
             nx.setSpacing(8)
@@ -305,8 +264,6 @@ class ChiTietDon(HopThoai):
             g.setFixedWidth(126)
             h.addWidget(g, 0, Qt.AlignmentFlag.AlignTop)
             chu = danh_muc.HANH_DONG[v["hanh_dong"]]
-            if v["hanh_dong"] == "dang_ky":
-                chu += f" ({danh_muc.CACH_DANG_KY[d['cach_dang_ky']].lower()})"
             h.addWidget(nhan(". ".join(filter(None, (chu, v["nguoi"], v["y_kien"]))), 13, xuong_dong=True), 1)
             self.cot.addLayout(h)
         self.cot.addStretch(1)
@@ -334,18 +291,21 @@ class ChiTietDon(HopThoai):
         viec_truoc = kho.viec_truoc(d["id"])
         if viec_truoc:
             them("Bấm nhầm, quay lại", "nhe", "undo-2", lambda: self._quay_lai(viec_truoc))
-        if tt in (*danh_muc.CHO_DUYET, "da_duyet"):
-            them("Huỷ đơn", "nhe", "ban", lambda: self._huy(d))
-        if tt in danh_muc.CHO_DUYET:
-            tren = tt == "cho_cap_tren"
-            them("Cấp trên không duyệt" if tren else "Không duyệt", "", "x", lambda: khong_duyet(self, kho, d))
-            them("Cấp trên đồng ý" if tren else "Đồng ý", "chinh", "check", lambda: dong_y(self, kho, d))
+        if tt in (*danh_muc.CHO_DUYET, "da_duyet", "dang_nghi"):
+            them("Huỷ", "nhe", "ban", lambda: self._huy(d))
         if tt in danh_muc.DUOC_NGHI:
+            b = self.them_nut(nut("Sửa, gia hạn", "", "pencil"))
+            b.setAutoDefault(False)
+            b.clicked.connect(self._sua)
             them("In giấy nghỉ", "", "printer", lambda: in_giay(self, kho, d))
-        if tt == "da_duyet":
-            them("Ghi rời đơn vị", "chinh", "log-out", lambda: ghi_di_ve(self, kho, d))
+        if tt in danh_muc.CHO_DUYET:
+            them("Đồng ý", "chinh", "check", lambda: self._thu(lambda: kho.dong_y(d["id"]), "Đã duyệt"))
         elif tt == "dang_nghi":
-            them("Ghi đã về", "chinh", "log-in", lambda: ghi_di_ve(self, kho, d))
+            them("Ghi đã về", "chinh", "log-in", lambda: ghi_ve(self, kho, d))
+
+    def _sua(self) -> None:
+        self.accept()
+        self.sua.emit(self.don_id)
 
     def _lam(self, viec) -> None:
         if viec():
@@ -353,18 +313,14 @@ class ChiTietDon(HopThoai):
             self._ve()
 
     def _huy(self, d: dict) -> bool:
-        if not hoi_xac_nhan(self, "Huỷ đơn này?", f"Đơn của {d['ho_ten']} sẽ không còn hiệu lực. Số ngày phép được trả lại.",
-                            "Huỷ đơn", True):
+        if not hoi_xac_nhan(self, "Huỷ đợt nghỉ này?", f"Đợt nghỉ của {d['ho_ten']} sẽ không còn hiệu lực. Số ngày phép được trả lại.",
+                            "Huỷ đợt nghỉ", True):
             return False
-        if d["trang_thai"] == "da_duyet" and not qua_pin(self, self.kho):
-            return False
-        return self._thu(lambda: self.kho.huy(d["id"]), "Đã huỷ đơn")
+        return self._thu(lambda: self.kho.huy(d["id"]), "Đã huỷ đợt nghỉ")
 
     def _quay_lai(self, viec: dict) -> bool:
         ten = danh_muc.HANH_DONG[viec["hanh_dong"]]
         if not hoi_xac_nhan(self, "Quay lại bước trước?", f"Việc “{ten}” lúc {viet_luc(viec['luc'])} sẽ được bỏ đi.", "Quay lại"):
-            return False
-        if viec["hanh_dong"] in ("dong_y", "khong_duyet", "huy") and not qua_pin(self, self.kho):
             return False
         return self._thu(lambda: self.kho.quay_lai(self.don_id), "Đã quay lại bước trước")
 

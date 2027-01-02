@@ -1,4 +1,4 @@
-"""Hình tự vẽ: bảng hiệu đầu trang, vòng quân số, lịch nghỉ dạng dải, biểu đồ, thanh các bước duyệt.
+"""Hình tự vẽ: bảng hiệu đầu trang, vòng quân số, lịch nghỉ dạng dải, biểu đồ, thanh các bước của đợt nghỉ.
 
 Màu theo loại nghỉ cố định ở mọi hình: nghỉ phép lam coban, tranh thủ ngọc lam. Chữ luôn dùng màu chữ, không dùng màu hình.
 """
@@ -358,7 +358,7 @@ class ThanhDonVi(QWidget):
 
 
 class ThanhPhep(QWidget):
-    """Thanh số ngày phép của một người: đã nghỉ (đậm), đơn đang xét (nhạt), còn lại (xám)."""
+    """Thanh số ngày phép của một người: đã nghỉ (đậm), đợt đang nhập (nhạt), còn lại (xám)."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -386,7 +386,7 @@ class ThanhPhep(QWidget):
 
 
 class ThanhBuoc(QWidget):
-    """Đường đi của đơn: các chấm nối nhau. ``[(nhãn, trạng thái)]``, trạng thái: xong | dang | chua | loi."""
+    """Đường đi của đợt nghỉ: các chấm nối nhau. ``[(nhãn, trạng thái)]``, trạng thái: xong | dang | chua | loi."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

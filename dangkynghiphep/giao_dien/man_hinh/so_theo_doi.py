@@ -1,4 +1,4 @@
-"""Màn Sổ theo dõi: mọi đơn nghỉ, xem dạng danh sách hoặc dạng lịch tháng."""
+"""Màn Sổ theo dõi: mọi đợt nghỉ, xem dạng danh sách hoặc dạng lịch tháng."""
 
 from __future__ import annotations
 
@@ -11,21 +11,21 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QVBoxLayout, QWidget
 from dangkynghiphep.giao_dien import bieu_tuong
 from dangkynghiphep.giao_dien.chu_de import M
 from dangkynghiphep.giao_dien.do_hoa import CHU_GIAI_LOAI, ChuGiai, LichNghi
-from dangkynghiphep.giao_dien.don_nghi import ChiTietDon, DongDon, ghi_di_ve
+from dangkynghiphep.giao_dien.don_nghi import ChiTietDon, DongDon, ghi_ve
 from dangkynghiphep.giao_dien.man_hinh.co_so import ManHinh, don_sach, nhan, o_chon, o_chu
 from dangkynghiphep.giao_dien.thanh_phan import NutBieuTuong, The, TrangThaiTrong, nut
 from dangkynghiphep.nghiep_vu import danh_muc, phep
 from dangkynghiphep.nghiep_vu.thoi_gian import khoang
 
 DAM = QFont.Weight.DemiBold
-LOC = [("dang", "Đang nghỉ", ("dang_nghi",)), ("sap", "Sắp đi", ("da_duyet",)), ("cho", "Chờ duyệt", danh_muc.CHO_DUYET),
-       ("xong", "Đã về", ("da_ve",)), ("bo", "Không duyệt, đã huỷ", ("khong_duyet", "da_huy")), ("het", "Tất cả", None)]
+LOC = [("dang", "Đang nghỉ", ("dang_nghi",)), ("sap", "Sắp đi", ("da_duyet",)), ("cho", "Chưa duyệt", danh_muc.CHO_DUYET),
+       ("xong", "Đã về", ("da_ve",)), ("bo", "Đã huỷ", ("khong_duyet", "da_huy")), ("het", "Tất cả", None)]
 MOT_LAN = 40
 
 
 class ManHinhSoTheoDoi(ManHinh):
     TIEU_DE = "Sổ theo dõi"
-    MO_TA = "Ai đang nghỉ, ai sắp đi, ai đã về. Bấm vào một dòng để xem và ghi đi, ghi về."
+    MO_TA = "Ai đang nghỉ, ai sắp đi, ai đã về. Bấm vào một dòng để xem, sửa, gia hạn hoặc in giấy."
 
     def __init__(self, kho):
         super().__init__(kho)
@@ -75,7 +75,7 @@ class ManHinhSoTheoDoi(ManHinh):
                 self.ten_thang.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 h.addWidget(self.ten_thang)
         h.addStretch(1)
-        h.addWidget(ChuGiai([*CHU_GIAI_LOAI, ("Chờ duyệt", M.CHU_MO, True)]))
+        h.addWidget(ChuGiai(CHU_GIAI_LOAI))
         t.noi_dung.addWidget(self.hang_thang)
         self.cot = QVBoxLayout()
         self.cot.setSpacing(2)
@@ -129,7 +129,10 @@ class ManHinhSoTheoDoi(ManHinh):
         ds = self.kho.cac_don(**loc)
         don_sach(self.loc_bc)
         for ma, ten, tt in LOC:
-            b = nut(f"{ten}  {sum(tt is None or d['trang_thai'] in tt for d in ds)}", "the_loc")
+            so = sum(tt is None or d["trang_thai"] in tt for d in ds)
+            if ma == "cho" and not so and self.loc != "cho":    # chỉ còn với đơn cũ
+                continue
+            b = nut(f"{ten}  {so}", "the_loc")
             b.setCheckable(True)
             b.setChecked(ma == self.loc)
             b.clicked.connect(lambda _=False, m=ma: self._doi_loc(m))
@@ -142,20 +145,19 @@ class ManHinhSoTheoDoi(ManHinh):
             ds.sort(key=lambda d: (not phep.qua_han(d, bay_gio), d["den_ngay"] if self.loc == "dang" else d["tu_ngay"]))
         for d in ds[:self.so_hien]:
             b = None
-            if d["trang_thai"] in ("da_duyet", "dang_nghi"):
-                di = d["trang_thai"] == "da_duyet"
-                b = nut("Ghi rời đơn vị" if di else "Ghi đã về", "", "log-out" if di else "log-in")
-                b.clicked.connect(lambda _=False, x=d: self._xong(ghi_di_ve(self, self.kho, x)))
-            w = DongDon(d, self.kho, f"{d['ma']}. {d['don_vi']}. {danh_muc.LOAI_NGHI[d['loai']]} {khoang(d['tu_ngay'], d['den_ngay'])}, "
-                                     f"{d['noi_nghi']}", b)
+            if d["trang_thai"] == "dang_nghi":
+                b = nut("Ghi đã về", "", "log-in")
+                b.clicked.connect(lambda _=False, x=d: self._xong(ghi_ve(self, self.kho, x)))
+            w = DongDon(d, f"{d['ma']}. {d['don_vi']}. {danh_muc.LOAI_NGHI[d['loai']]} {khoang(d['tu_ngay'], d['den_ngay'])}"
+                           + (f", {d['noi_nghi']}" if d["noi_nghi"] else ""), b)
             w.bam.connect(self.mo_don)
             self.cot.addWidget(w)
         if len(ds) > self.so_hien:
-            b = nut(f"Xem thêm {len(ds) - self.so_hien} đơn", "nhe", "chevron-down")
+            b = nut(f"Xem thêm {len(ds) - self.so_hien} đợt", "nhe", "chevron-down")
             b.clicked.connect(self._them)
             self.cot.addWidget(b, 0, Qt.AlignmentFlag.AlignHCenter)
         if not ds:
-            self.cot.addWidget(TrangThaiTrong("notebook-tabs", "Không có đơn nào ở mục này", "Thử chọn mục khác hoặc xoá chữ trong ô tìm."))
+            self.cot.addWidget(TrangThaiTrong("notebook-tabs", "Không có ai ở mục này", "Thử chọn mục khác hoặc xoá chữ trong ô tìm."))
 
     def _them(self) -> None:
         self.so_hien += MOT_LAN
@@ -169,5 +171,6 @@ class ManHinhSoTheoDoi(ManHinh):
     def mo_don(self, don_id: int) -> None:
         hop = ChiTietDon(self, self.kho, don_id)
         hop.da_doi.connect(self.da_doi)
+        hop.sua.connect(lambda i: self.di_toi.emit("sua", i))
         hop.exec()
         self._ve()

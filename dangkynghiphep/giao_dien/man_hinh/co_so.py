@@ -1,8 +1,7 @@
-"""Phần dùng chung của các màn hình: khung cuộn, ô nhập có nhãn, ảnh chữ cái tên, hỏi mã PIN."""
+"""Phần dùng chung của các màn hình: khung cuộn, ô nhập có nhãn, ảnh chữ cái tên."""
 
 from __future__ import annotations
 
-import time
 from datetime import date
 
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
@@ -14,8 +13,7 @@ from PySide6.QtWidgets import (
 from dangkynghiphep.du_lieu.kho import Kho
 from dangkynghiphep.giao_dien import bieu_tuong
 from dangkynghiphep.giao_dien.chu_de import TONG, M, phong
-from dangkynghiphep.giao_dien.hop_thoai import HopThoai
-from dangkynghiphep.giao_dien.thanh_phan import TieuDeTrang, nut
+from dangkynghiphep.giao_dien.thanh_phan import TieuDeTrang
 
 
 class ManHinh(QWidget):
@@ -165,38 +163,3 @@ def don_sach(bo_cuc) -> None:
         elif m.layout():
             don_sach(m.layout())
             m.layout().deleteLater()
-
-
-_PIN_GIU = 300      # giây: nhập đúng một lần dùng được trong 5 phút
-_mo_khoa: dict[int, float] = {}
-
-
-def qua_pin(cha: QWidget, kho: Kho) -> bool:
-    """Việc của chỉ huy (duyệt đơn, đổi cài đặt): hỏi mã PIN nếu đơn vị có đặt. Trả False nếu không qua."""
-    if not kho.co_pin() or time.monotonic() - _mo_khoa.get(id(kho), -_PIN_GIU) < _PIN_GIU:
-        return True
-    hop = HopThoai(cha, "Mã PIN của chỉ huy", "lock", rong=380)
-    o = o_chu("Nhập mã PIN")
-    o.setEchoMode(QLineEdit.EchoMode.Password)
-    hop.than.addWidget(nhan("Việc này dành cho chỉ huy. Hãy nhập mã PIN để tiếp tục.", mau=M.CHU_PHU, xuong_dong=True))
-    hop.than.addWidget(o)
-    loi = nhan("", 13, mau=M.DO)
-    hop.than.addWidget(loi)
-    hop.them_nut(nut("Thôi", "nhe")).clicked.connect(hop.reject)
-    b = hop.them_nut(nut("Tiếp tục", "chinh"))
-
-    def thu():
-        if kho.dung_pin(o.text()):
-            _mo_khoa[id(kho)] = time.monotonic()
-            hop.accept()
-        else:
-            loi.setText("Mã PIN chưa đúng.")
-            o.selectAll()
-    b.clicked.connect(thu)
-    b.setDefault(True)
-    o.setFocus()
-    return bool(hop.exec())
-
-
-def quen_pin() -> None:
-    _mo_khoa.clear()

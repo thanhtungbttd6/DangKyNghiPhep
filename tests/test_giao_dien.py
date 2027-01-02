@@ -1,7 +1,10 @@
+from datetime import date, timedelta
+
 import pytest
 from PySide6.QtWidgets import QScrollArea
 
 from dangkynghiphep.du_lieu.so_mau import mo_so
+from dangkynghiphep.giao_dien.man_hinh.co_so import dat_ngay, doc_ngay
 
 
 @pytest.fixture(autouse=True)
@@ -40,35 +43,50 @@ def test_mo_moi_man_hinh_khong_tran_khung(app, cua_so):
                 assert v.widget().width() <= v.viewport().width(), ma
 
 
-def test_dang_ky_duyet_di_ve_tren_man_hinh(app, mau):
+def test_nhap_sua_ghi_ve_tren_man_hinh(app, mau):
     """Đi trọn một đợt nghỉ bằng chính các nút trên màn hình."""
+    from dangkynghiphep.giao_dien import don_nghi
     from dangkynghiphep.giao_dien.cua_so_chinh import CuaSoChinh
     cs = CuaSoChinh(mau)
     cs.show()
     cs.mo("dang_ky", False)
     m = cs.man_hinh["dang_ky"]
     da_co = {d["id"] for d in mau.cac_don()}
-    co_don = {d["quan_nhan_id"] for d in mau.cac_don(("cho_don_vi", "cho_chi_huy", "cho_cap_tren", "da_duyet", "dang_nghi"))}
+    co_don = {d["quan_nhan_id"] for d in mau.cac_don(("da_duyet", "dang_nghi"))}
     q = next(x for x in mau.cac_quan_nhan() if x["id"] not in co_don)
-    m.tim.setText(q["ma"])
+    m.tim.setText(q["ho_ten"])
     m._enter()
     assert m.qn["id"] == q["id"]
     m.nut_loai["tranh_thu"].click()
+    dat_ngay(m.tu, date.today() - timedelta(1))
+    dat_ngay(m.den, date.today() + timedelta(1))
     assert m.nut_gui.isEnabled()
     m.nut_gui.click()
-    moi = [d for d in mau.cac_don() if d["id"] not in da_co]
-    assert len(moi) == 1 and moi[0]["loai"] == "tranh_thu"
-    while mau.don(moi[0]["id"])["trang_thai"] != "da_duyet":
-        mau.dong_y(moi[0]["id"])
-    cs.mo("quet_ma", False)
-    quet = cs.man_hinh["quet_ma"]
-    for het in ("dang_nghi", "da_ve"):
-        quet.xem_ma(moi[0]["ma"])
-        quet._ghi(mau.don(moi[0]["id"]))
-        assert mau.don(moi[0]["id"])["trang_thai"] == het
-    for ma in ("", "QN9999", "https://example.com", "ABC"):
-        quet.xem_ma(ma)
+    i, = (d["id"] for d in mau.cac_don() if d["id"] not in da_co)
+    assert mau.don(i)["trang_thai"] == "dang_nghi" and m.qn is None and m.vua_nhap == [i]
+    cs._di_toi("sua", i)
+    assert doc_ngay(m.den) == date.today() + timedelta(1)
+    dat_ngay(m.den, date.today() + timedelta(2))
+    m.nut_gui.click()
+    assert mau.don(i)["den_ngay"] == str(date.today() + timedelta(2)) and m.dang_sua is None
+    assert don_nghi.ghi_ve(cs, mau, mau.don(i)) and mau.don(i)["trang_thai"] == "da_ve"
+    qua = next(c for c in mau.tong_quan()["canh_bao"] if c.loai == "qua_han").don      # quá hạn: hỏi giờ về, mặc định đúng hẹn
+    assert don_nghi.ghi_ve(cs, mau, qua) and mau.don(qua["id"])["ve_luc"] == f"{qua['den_ngay']}T{qua['gio_ve']}:00"
     cs.close()
+
+
+def test_thong_bao_moi_viec_mot_lan(app, mau):
+    from PySide6.QtWidgets import QWidget
+
+    from dangkynghiphep.giao_dien.nhac_viec import NhacViec
+    w = QWidget()
+    n, ds = NhacViec(w), mau.tong_quan()["canh_bao"]
+    sap = [c for c in ds if c.loai == "sap_ve"]
+    con = [c for c in ds if c is not sap[0]]
+    assert "quá hạn chưa về" in n.xem(con)
+    assert n.xem(con) == ""
+    assert n.xem(ds).startswith(sap[0].ten)
+    assert n.xem(ds) == ""
 
 
 def test_chuyen_so(app):
